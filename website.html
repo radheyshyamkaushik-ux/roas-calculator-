@@ -1,0 +1,3097 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ROAS Dependency Calculator</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:          #07090f;
+      --bg-card:     #0d1020;
+      --bg-raised:   #121628;
+      --bg-deep:     #08091a;
+      --border:      #1c2240;
+      --border-hi:   #2a3260;
+      --text:        #cdd5f0;
+      --text-muted:  #5a6a9a;
+      --text-dim:    #2e3d6b;
+      --accent:      #7c5af0;
+      --accent-soft: #a78bfa;
+      --green:       #22d390;
+      --yellow:      #f0c040;
+      --orange:      #f97316;
+      --blue:        #60a5fa;
+      --pink:        #f472b6;
+      --red:         #f87171;
+      --radius:      13px;
+      --radius-sm:   8px;
+      --shadow:      0 4px 20px rgba(0,0,0,0.45);
+      --shadow-lg:   0 10px 50px rgba(0,0,0,0.65);
+      /* theme-switchable tokens */
+      --bg-glow-1:    rgba(124,90,240,0.07);
+      --bg-glow-2:    rgba(34,211,144,0.04);
+      --nav-bg:       rgba(7,9,15,0.88);
+      --accent-glow:  rgba(124,90,240,0.12);
+      --bg-hover:     #182042;
+      --border-active:#4050a0;
+      --row-alt:      #0a0d1c;
+      --row-hover:    #101428;
+    }
+
+    body {
+      font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 0;
+      background-image:
+        radial-gradient(ellipse 90% 50% at 15% 0%, var(--bg-glow-1) 0%, transparent 55%),
+        radial-gradient(ellipse 70% 40% at 85% 100%, var(--bg-glow-2) 0%, transparent 50%);
+    }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: var(--bg-deep); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3a4880; }
+
+    /* ── Sticky Nav ── */
+    .top-nav {
+      position: sticky; top: 0; z-index: 500;
+      background: var(--nav-bg);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+      padding: 0 28px;
+      display: flex; align-items: center; gap: 0;
+    }
+    .nav-brand {
+      font-size: 0.88rem; font-weight: 800; color: #fff;
+      letter-spacing: -0.3px; padding: 13px 0; margin-right: 20px; white-space: nowrap;
+    }
+    .nav-brand span { color: var(--accent-soft); }
+    .nav-links { display: flex; align-items: center; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+    .nav-links::-webkit-scrollbar { display: none; }
+    .nav-link {
+      padding: 6px 13px; border-radius: 6px;
+      font-size: 0.81rem; font-weight: 500; color: var(--text-muted);
+      cursor: pointer; white-space: nowrap; text-decoration: none;
+      border: none; background: none;
+      transition: color 0.15s, background 0.15s;
+    }
+    .nav-link:hover { color: var(--text); background: rgba(255,255,255,0.05); }
+    .nav-link.active { color: var(--accent-soft); background: var(--accent-glow); }
+
+    /* ── Page content wrapper ── */
+    .page-content { max-width: 1460px; margin: 0 auto; padding: 28px 28px 56px; }
+    @media (max-width: 640px) { .page-content { padding: 18px 14px 40px; } }
+
+    h1 {
+      text-align: center;
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #fff;
+      margin-bottom: 6px;
+      letter-spacing: -0.5px;
+    }
+    h1 .accent { color: var(--accent-soft); }
+
+    .subtitle {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: 0.88rem;
+      margin-bottom: 24px;
+      line-height: 1.6;
+    }
+
+    /* ── Formula Banner ── */
+    .formula-banner {
+      background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-raised) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 24px;
+      text-align: center;
+      margin-bottom: 24px;
+      display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.03);
+    }
+    .formula-pill {
+      display: inline-flex; align-items: center;
+      padding: 5px 14px; border-radius: 20px;
+      font-weight: 700; font-size: 0.88rem; letter-spacing: 0.3px;
+    }
+    .formula-pill.roas { background: rgba(167,139,250,0.12); color: var(--accent-soft); border: 1px solid rgba(167,139,250,0.3); }
+    .formula-pill.aov  { background: rgba(34,211,144,0.1);  color: #22d390; border: 1px solid rgba(34,211,144,0.3); }
+    .formula-pill.ctr  { background: rgba(96,165,250,0.1);  color: var(--blue);  border: 1px solid rgba(96,165,250,0.3); }
+    .formula-pill.cvr  { background: rgba(244,114,182,0.1); color: var(--pink);  border: 1px solid rgba(244,114,182,0.3); }
+    .formula-pill.cpm  { background: rgba(249,115,22,0.1);  color: var(--orange); border: 1px solid rgba(249,115,22,0.3); }
+    .formula-op { color: var(--text-dim); font-size: 1rem; font-weight: 300; }
+    /* keep legacy var spans working */
+    .var { font-weight: 600; }
+    .var.aov  { color: #22d390; }
+    .var.ctr  { color: var(--blue); }
+    .var.cvr  { color: var(--pink); }
+    .var.cpm  { color: var(--orange); }
+
+    /* ── Two-column layout ── */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 20px;
+    }
+    @media (max-width: 680px) { .grid { grid-template-columns: 1fr; } }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+      box-shadow: var(--shadow);
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--border-hi); }
+    .card h2 {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      color: var(--text-muted);
+      margin-bottom: 18px;
+      font-weight: 600;
+    }
+
+    /* ── Variable rows ── */
+    .var-row {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 10px;
+      padding: 9px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-deep);
+      border: 1px solid transparent;
+      transition: border-color 0.15s;
+    }
+    .var-row:last-child { margin-bottom: 0; }
+    .var-row:hover { border-color: var(--border); }
+    .var-label { width: 44px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.5px; }
+    .var-input {
+      flex: 1;
+      -webkit-appearance: none; appearance: none;
+      height: 4px; border-radius: 4px; outline: none; cursor: pointer;
+    }
+    .var-input::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 15px; height: 15px; border-radius: 50%;
+      cursor: pointer; border: 2px solid rgba(0,0,0,0.4);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+      transition: transform 0.15s;
+    }
+    .var-input::-webkit-slider-thumb:hover { transform: scale(1.25); }
+    .var-input.aov { background: linear-gradient(to right, #22d390, var(--border)); accent-color: #22d390; }
+    .var-input.aov::-webkit-slider-thumb { background: #22d390; }
+    .var-input.ctr { background: linear-gradient(to right, var(--blue), var(--border)); accent-color: var(--blue); }
+    .var-input.ctr::-webkit-slider-thumb { background: var(--blue); }
+    .var-input.cvr { background: linear-gradient(to right, var(--pink), var(--border)); accent-color: var(--pink); }
+    .var-input.cvr::-webkit-slider-thumb { background: var(--pink); }
+    .var-input.cpm { background: linear-gradient(to right, var(--orange), var(--border)); accent-color: var(--orange); }
+    .var-input.cpm::-webkit-slider-thumb { background: var(--orange); }
+
+    .var-pct-input {
+      width: 68px;
+      background: var(--bg-raised); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text);
+      font-size: 0.85rem; font-weight: 700; text-align: center;
+      padding: 5px 6px; outline: none;
+      -moz-appearance: textfield; appearance: textfield;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .var-pct-input::-webkit-outer-spin-button,
+    .var-pct-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    #base-roas::-webkit-outer-spin-button,
+    #base-roas::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    #base-roas { -moz-appearance: textfield; appearance: textfield; }
+    .var-pct-input:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .var-pct-input.pos { color: var(--green); border-color: rgba(34,211,144,0.35); }
+    .var-pct-input.neg { color: var(--red);   border-color: rgba(248,113,113,0.35); }
+    .var-pct-input.neu { color: var(--text-muted); }
+    .pos { color: var(--green); }
+    .neg { color: var(--red); }
+    .neu { color: var(--text-muted); }
+
+    /* ── ROAS Result ── */
+    .result-card {
+      background: linear-gradient(135deg, var(--bg-card) 0%, var(--bg-deep) 100%);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      text-align: center;
+      box-shadow: var(--shadow);
+      position: relative; overflow: hidden;
+    }
+    .result-card::before {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--accent) 55%, transparent), transparent);
+    }
+    @media (max-width: 480px) { .result-card { grid-template-columns: 1fr; } }
+    .result-metric {
+      padding: 14px 8px; border-radius: var(--radius-sm);
+      background: rgba(0,0,0,0.25);
+    }
+    .metric-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.1px; margin-bottom: 8px; font-weight: 600; }
+    .metric-value { font-size: 2.2rem; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+    .metric-value.base  { color: var(--accent-soft); }
+    .metric-value.new   { color: #fff; }
+    .metric-value.delta { font-size: 2.2rem; font-weight: 800; line-height: 1; letter-spacing: -1px; }
+
+    /* ── Breakdown bars ── */
+    .breakdown { margin-top: 4px; }
+    .bar-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; padding: 4px 0; }
+    .bar-row:last-child { margin-bottom: 0; }
+    .bar-name { width: 44px; font-size: 0.75rem; font-weight: 700; letter-spacing: 0.5px; }
+    .bar-track {
+      flex: 1; height: 7px;
+      background: var(--border); border-radius: 6px; overflow: hidden;
+    }
+    .bar-fill { height: 100%; border-radius: 6px; transition: width 0.35s cubic-bezier(.4,0,.2,1); }
+    .bar-pct { width: 52px; text-align: right; font-size: 0.75rem; font-weight: 700; }
+
+    /* ── Scenario Buttons ── */
+    .scenario-wrap {
+      margin-bottom: 20px;
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    }
+    .btn {
+      padding: 8px 17px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hi); background: var(--bg-raised);
+      color: var(--text); font-size: 0.83rem; font-weight: 500;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .btn:hover { background: var(--bg-hover); border-color: var(--border-active); color: #fff; }
+    .btn.active { background: color-mix(in srgb, var(--accent) 18%, transparent); border-color: var(--accent); color: var(--accent-soft); box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 20%, transparent); }
+    .btn.reset { border-color: var(--border); color: var(--text-muted); background: transparent; }
+    .btn.reset:hover { background: var(--bg-raised); color: var(--text); }
+
+    /* ── Insight Box ── */
+    .insight {
+      margin-bottom: 18px;
+      background: var(--bg-card);
+      border-left: 3px solid var(--accent);
+      border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+      padding: 13px 18px;
+      font-size: 0.87rem; color: var(--text); line-height: 1.65;
+    }
+    .insight strong { color: #fff; }
+
+    /* ── Math steps ── */
+    .math-box {
+      margin-bottom: 8px;
+      background: var(--bg-deep);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 14px 20px;
+      font-size: 0.84rem; color: var(--text-muted); line-height: 1.9;
+    }
+    .math-box .step { color: var(--text); }
+    .math-box .highlight { color: var(--accent-soft); font-weight: 700; }
+
+    /* ── Section Dividers ── */
+    .section-divider {
+      margin: 36px 0 18px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .section-divider h2 {
+      font-size: 0.92rem; font-weight: 700; color: #fff;
+      white-space: nowrap; letter-spacing: -0.2px;
+    }
+    .section-divider hr { flex: 1; border: none; border-top: 1px solid var(--border); }
+
+    /* ── Raw Calculator Table ── */
+    .table-wrap {
+      margin-bottom: 8px; overflow-x: auto;
+      border-radius: var(--radius); border: 1px solid var(--border);
+      box-shadow: var(--shadow);
+    }
+    table.rc { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 780px; }
+    table.rc thead tr { background: var(--bg-raised); }
+    table.rc thead th {
+      padding: 10px 12px;
+      text-align: center; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.8px;
+      border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+      white-space: nowrap; vertical-align: top; padding-bottom: 8px !important;
+    }
+    table.rc thead th:last-child { border-right: none; }
+    table.rc thead th.h-input  { color: var(--yellow); }
+    table.rc thead th.h-calc   { color: var(--accent-soft); }
+    table.rc thead th.h-label  { color: var(--text-muted); }
+
+    .rc-label-inp {
+      width: 100%; min-width: 90px;
+      background: transparent; border: 1px solid transparent; border-radius: 5px;
+      color: var(--text-muted); font-size: 0.8rem; font-style: italic; text-align: left;
+      padding: 5px 7px; outline: none; transition: all 0.2s;
+    }
+    .rc-label-inp:focus { border-color: var(--border-hi); background: var(--bg-deep); color: var(--text); font-style: normal; }
+    .rc-label-inp:not(:placeholder-shown) { color: #bbc8e0; font-style: normal; }
+
+    table.rc tbody tr { background: var(--bg-card); transition: background 0.1s; }
+    table.rc tbody tr:nth-child(even) { background: var(--row-alt); }
+    table.rc tbody tr:hover { background: var(--row-hover); }
+    table.rc tbody td {
+      padding: 8px 10px; text-align: center;
+      border-right: 1px solid var(--border); border-bottom: 1px solid rgba(28,34,64,0.5);
+      vertical-align: middle;
+    }
+    table.rc tbody td:last-child { border-right: none; }
+
+    .rc-inp {
+      width: 100%; background: rgba(240,192,64,0.07);
+      border: 1px solid rgba(240,192,64,0.22); border-radius: 6px;
+      color: var(--yellow); font-size: 0.85rem; font-weight: 700;
+      text-align: center; padding: 5px 4px; outline: none;
+      -moz-appearance: textfield; appearance: textfield; min-width: 64px;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .rc-inp::-webkit-outer-spin-button,
+    .rc-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .rc-inp:focus { border-color: var(--yellow); box-shadow: 0 0 0 2px rgba(240,192,64,0.12); }
+
+    .rc-calc { color: var(--accent-soft); font-weight: 700; font-size: 0.88rem; }
+    .rc-calc.roas-val { color: var(--green); font-size: 1rem; }
+    .sfx { font-size: 0.68rem; color: var(--text-dim); margin-left: 2px; }
+
+    .table-actions { margin: 0 0 24px; display: flex; gap: 8px; padding: 8px 0; }
+
+    .btn-sm {
+      padding: 6px 13px; border-radius: 6px;
+      border: 1px solid var(--border-hi); background: var(--bg-raised);
+      color: var(--text); font-size: 0.79rem; font-weight: 500;
+      cursor: pointer; transition: all 0.15s; white-space: nowrap;
+    }
+    .btn-sm:hover { background: var(--bg-hover); border-color: var(--border-active); color: #fff; }
+    .btn-sm.danger { border-color: rgba(248,113,113,0.3); color: var(--red); background: rgba(248,113,113,0.05); }
+    .btn-sm.danger:hover { background: rgba(248,113,113,0.12); border-color: var(--red); }
+
+    /* ── Link button ── */
+    .btn-link {
+      padding: 7px 18px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border-hi); background: var(--bg-raised);
+      color: var(--text); font-size: 0.84rem; font-weight: 600;
+      cursor: pointer; transition: all 0.2s; white-space: nowrap;
+    }
+    .btn-link:hover { background: var(--bg-hover); border-color: var(--border-active); }
+    .btn-link.linked {
+      background: rgba(34,211,144,0.08); border-color: rgba(34,211,144,0.45);
+      color: var(--green); box-shadow: 0 0 12px rgba(34,211,144,0.15);
+    }
+    .linked-indicator { font-size: 0.74rem; color: var(--text-dim); margin-left: 4px; }
+    .linked-indicator.on { color: var(--green); }
+    .section-divider.linked hr { border-color: rgba(34,211,144,0.3); }
+    .section-divider.linked h2 { color: var(--green); }
+
+    /* ── Per-row action buttons ── */
+    .h-act { color: var(--text-dim) !important; }
+    td.act-cell { white-space: nowrap; padding: 5px 6px !important; }
+    .btn-row {
+      display: inline-block; padding: 3px 9px; border-radius: 5px;
+      border: 1px solid var(--border); background: transparent;
+      font-size: 0.71rem; font-weight: 600; cursor: pointer;
+      transition: all 0.15s; margin: 1px; line-height: 1.6;
+    }
+    .btn-row-link { color: var(--text-muted); }
+    .btn-row-link:hover { background: rgba(96,165,250,0.08); border-color: rgba(96,165,250,0.4); color: var(--blue); }
+    .btn-row-link.linked { background: rgba(34,211,144,0.08); border-color: rgba(34,211,144,0.4); color: var(--green); box-shadow: 0 0 6px rgba(34,211,144,0.15); }
+    .btn-row-dup { color: var(--text-muted); }
+    .btn-row-dup:hover { background: rgba(167,139,250,0.08); border-color: rgba(167,139,250,0.4); color: var(--accent-soft); }
+    .btn-row-del { color: var(--text-dim); }
+    .btn-row-del:hover { background: rgba(248,113,113,0.08); border-color: rgba(248,113,113,0.4); color: var(--red); }
+
+    /* ── Column Rearrange Panel ── */
+    .col-panel-overlay {
+      display: none; position: fixed; inset: 0; z-index: 800;
+    }
+    .col-panel-overlay.open { display: block; }
+    .col-panel {
+      position: fixed; top: 0; right: 0; height: 100vh; width: 300px;
+      background: var(--bg-card); border-left: 1px solid var(--border-hi);
+      box-shadow: -10px 0 50px rgba(0,0,0,0.55);
+      display: flex; flex-direction: column; z-index: 801;
+      animation: panel-slide-in 0.22s cubic-bezier(.2,0,.2,1);
+    }
+    @keyframes panel-slide-in {
+      from { transform: translateX(100%); opacity: 0; }
+      to   { transform: translateX(0);    opacity: 1; }
+    }
+    .col-panel-hdr {
+      padding: 16px 20px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      background: var(--bg-raised); flex-shrink: 0;
+    }
+    .col-panel-hdr h3 { font-size: 0.88rem; font-weight: 700; color: #fff; margin: 0; letter-spacing: -0.2px; }
+    .col-panel-close {
+      width: 28px; height: 28px; border-radius: 7px;
+      border: 1px solid var(--border); background: transparent;
+      color: var(--text-muted); font-size: 1.1rem; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; transition: all 0.15s;
+    }
+    .col-panel-close:hover { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.4); color: var(--red); }
+    .col-panel-fixed {
+      padding: 10px 20px 8px; font-size: 0.7rem; color: var(--text-dim);
+      text-transform: uppercase; letter-spacing: 0.9px; font-weight: 700;
+    }
+    .col-panel-body { overflow-y: auto; flex: 1; padding: 4px 0 8px; }
+    .col-item {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 20px; user-select: none; transition: background 0.1s;
+      border-top: 2px solid transparent; border-bottom: 2px solid transparent;
+    }
+    .col-item:hover { background: var(--bg-hover); }
+    .col-item-handle {
+      color: var(--text-dim); font-size: 1rem; cursor: grab; flex-shrink: 0;
+      transition: color 0.15s; padding: 2px;
+    }
+    .col-item-handle:hover { color: var(--text-muted); }
+    .col-item-handle:active { cursor: grabbing; }
+    .col-item-name { flex: 1; font-size: 0.84rem; color: var(--text); }
+    .col-item-toggle {
+      width: 22px; height: 22px; border-radius: 5px; border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-size: 0.8rem;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; transition: all 0.15s; font-family: inherit;
+    }
+    .col-item-toggle:hover { background: rgba(248,113,113,0.1); border-color: rgba(248,113,113,0.4); color: var(--red); }
+    .col-item.col-hidden .col-item-name { opacity: 0.38; text-decoration: line-through; }
+    .col-item.col-hidden .col-item-toggle {
+      color: var(--accent-soft); border-color: color-mix(in srgb, var(--accent-soft) 40%, transparent);
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+    }
+    .col-item.col-hidden .col-item-toggle:hover { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+    .col-item.col-dragging-over-top { border-top-color: var(--accent); }
+    .col-item.col-dragging-over-bot { border-bottom-color: var(--accent); }
+    .col-item.col-row-dragging { opacity: 0.35; }
+    .col-panel-footer {
+      padding: 12px 20px; border-top: 1px solid var(--border);
+      display: flex; gap: 8px; flex-shrink: 0; background: var(--bg-raised);
+    }
+    .col-panel-footer .btn-sm { flex: 1; text-align: center; justify-content: center; }
+
+    /* ── Drag & drop ── */
+    td.drag-cell { width: 20px; padding: 0 5px !important; }
+    .drag-handle {
+      display: inline-block; cursor: grab; color: var(--text-dim);
+      font-size: 1rem; line-height: 1; padding: 4px 2px;
+      user-select: none; transition: color 0.15s;
+    }
+    .drag-handle:hover { color: var(--text-muted); }
+    .drag-handle:active { cursor: grabbing; }
+    tr.row-dragging { opacity: 0.35; }
+    tr.drag-over-top > td { box-shadow: 0 -2px 0 var(--accent) !important; }
+    tr.drag-over-bot > td { box-shadow: 0 2px 0 var(--accent) !important; }
+
+    tr.rc-linked-row { background: rgba(34,211,144,0.04) !important; outline: 1px solid rgba(34,211,144,0.2); }
+    tr.rc-linked-row td { border-right-color: rgba(34,211,144,0.15) !important; }
+
+    /* ── Decimal stepper ── */
+    .dec-ctrl {
+      display: inline-flex; align-items: center; gap: 2px;
+      margin-top: 4px; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: 1px 3px;
+    }
+    .dec-btn {
+      width: 14px; height: 14px; border: none;
+      background: transparent; color: var(--text-dim);
+      font-size: 0.75rem; line-height: 1; cursor: pointer; padding: 0; border-radius: 2px;
+      transition: color 0.1s, background 0.1s;
+    }
+    .dec-btn:hover { color: var(--text); background: var(--border); }
+    .dec-val {
+      font-size: 0.7rem; font-weight: 700; color: var(--text-muted);
+      min-width: 10px; text-align: center; font-family: monospace;
+    }
+    .dec-lbl { font-size: 0.58rem; color: var(--text-dim); margin-left: 1px; letter-spacing: 0.3px; }
+
+    /* ── Custom column header ── */
+    .th-custom { position: relative; min-width: 90px; }
+    .th-custom-name { display: block; }
+    .th-custom-badge {
+      display: inline-block; font-size: 0.6rem; padding: 1px 6px;
+      border-radius: 3px; margin-top: 2px; font-weight: 600; letter-spacing: 0.4px;
+    }
+    .badge-input   { background: rgba(240,192,64,0.12); color: var(--yellow); border: 1px solid rgba(240,192,64,0.25); }
+    .badge-derived { background: rgba(167,139,250,0.12); color: var(--accent-soft); border: 1px solid rgba(167,139,250,0.25); }
+    .btn-del-col {
+      position: absolute; top: 3px; right: 3px;
+      width: 14px; height: 14px; border-radius: 50%; border: none;
+      background: var(--border); color: var(--red);
+      font-size: 0.6rem; line-height: 14px; text-align: center;
+      cursor: pointer; padding: 0; transition: background 0.15s;
+    }
+    .btn-del-col:hover { background: rgba(248,113,113,0.35); }
+
+    /* ── Add Metric Modal ── */
+    .modal-overlay {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0,0,0,0.72); backdrop-filter: blur(5px);
+      z-index: 999; align-items: center; justify-content: center;
+    }
+    .modal-overlay.open { display: flex; }
+    .modal-box {
+      background: var(--bg-raised); border: 1px solid var(--border-hi);
+      border-radius: var(--radius); padding: 28px 28px 22px;
+      width: 480px; max-width: 95vw;
+      box-shadow: var(--shadow-lg);
+      animation: modal-in 0.18s ease;
+    }
+    @keyframes modal-in {
+      from { opacity: 0; transform: translateY(10px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-box h3 { font-size: 1.05rem; font-weight: 700; color: #fff; margin-bottom: 20px; }
+    .modal-field { margin-bottom: 16px; }
+    .modal-field label {
+      display: block; font-size: 0.71rem; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; font-weight: 600;
+    }
+    .modal-field input[type="text"] {
+      width: 100%; background: var(--bg-deep); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text); font-size: 0.9rem;
+      padding: 9px 12px; outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .modal-field input[type="text"]:focus { border-color: var(--accent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 18%, transparent); }
+    .radio-group { display: flex; gap: 10px; flex-wrap: wrap; }
+    .radio-opt {
+      display: flex; align-items: center; gap: 6px; padding: 8px 14px;
+      border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: var(--bg-deep); cursor: pointer; font-size: 0.84rem;
+      color: var(--text-muted); transition: all 0.15s; user-select: none;
+    }
+    .radio-opt input { display: none; }
+    .radio-opt.selected { border-color: var(--accent); color: var(--accent-soft); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    .var-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+    .var-chip {
+      padding: 3px 10px; border-radius: 4px;
+      border: 1px solid rgba(167,139,250,0.25); background: rgba(167,139,250,0.07);
+      color: var(--accent-soft); font-size: 0.74rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .var-chip:hover { background: rgba(167,139,250,0.18); border-color: var(--accent-soft); }
+    .formula-input {
+      width: 100%; background: var(--bg-deep); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--accent-soft);
+      font-size: 0.88rem; font-family: 'Courier New', monospace;
+      padding: 9px 12px; outline: none; margin-top: 8px; transition: border-color 0.15s;
+    }
+    .formula-input:focus { border-color: var(--accent); }
+    .formula-hint { font-size: 0.72rem; color: var(--text-dim); margin-top: 5px; }
+    .modal-footer { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+    .modal-footer .btn-cancel {
+      padding: 8px 18px; border-radius: var(--radius-sm); border: 1px solid var(--border);
+      background: transparent; color: var(--text-muted); font-size: 0.85rem; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .modal-footer .btn-cancel:hover { background: var(--bg-raised); color: var(--text); }
+    .modal-footer .btn-confirm {
+      padding: 8px 20px; border-radius: var(--radius-sm);
+      border: 1px solid color-mix(in srgb, var(--accent-soft) 40%, transparent); background: color-mix(in srgb, var(--accent) 15%, transparent);
+      color: var(--accent-soft); font-size: 0.85rem; font-weight: 600;
+      cursor: pointer; transition: all 0.15s;
+    }
+    .modal-footer .btn-confirm:hover { background: color-mix(in srgb, var(--accent) 28%, transparent); border-color: var(--accent-soft); }
+    .modal-err { font-size: 0.78rem; color: var(--red); margin-top: 6px; min-height: 16px; }
+
+    /* ── Calculator instance header row ── */
+    .calc-hdr-row td {
+      background: var(--bg-raised); border-bottom: 1px solid var(--border);
+      border-top: 2px solid var(--border); padding: 9px 14px !important;
+    }
+    .calc-hdr-inner { display: flex; align-items: center; gap: 10px; }
+    .calc-name-inp {
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      color: var(--text); font-size: 0.9rem; font-weight: 700;
+      padding: 4px 9px; outline: none; min-width: 120px; max-width: 280px; transition: all 0.2s;
+    }
+    .calc-name-inp:focus { border-color: var(--border-hi); background: var(--bg-deep); }
+    .calc-hdr-btns { display: flex; gap: 6px; margin-left: auto; }
+
+    /* ── Delete-row popup ── */
+    .del-popup {
+      display: none; position: fixed; z-index: 2000;
+      background: var(--bg-raised); border: 1px solid var(--border-hi);
+      border-radius: var(--radius); box-shadow: var(--shadow-lg);
+      min-width: 260px; max-width: 360px; overflow: hidden;
+    }
+    .del-popup.open { display: block; animation: popup-in 0.14s ease; }
+    @keyframes popup-in {
+      from { opacity: 0; transform: scale(0.95) translateY(-4px); }
+      to   { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .del-popup-header {
+      padding: 9px 14px 7px; font-size: 0.69rem; color: var(--text-muted);
+      text-transform: uppercase; letter-spacing: 1px; border-bottom: 1px solid var(--border);
+      font-weight: 600; display: flex; align-items: center; justify-content: space-between;
+    }
+    .del-sel-all-lbl {
+      display: flex; align-items: center; gap: 5px; cursor: pointer;
+      font-size: 0.72rem; color: var(--text-muted); user-select: none; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.8px;
+    }
+    .del-sel-all-lbl input { cursor: pointer; accent-color: var(--accent-soft); width: 12px; height: 12px; }
+    .del-popup-list-wrap { max-height: 240px; overflow-y: auto; }
+    .del-row-item {
+      padding: 8px 14px; font-size: 0.82rem; color: var(--text); cursor: pointer;
+      display: flex; align-items: center; gap: 9px; transition: background 0.1s;
+      border-bottom: 1px solid transparent; user-select: none;
+    }
+    .del-row-item:hover { background: rgba(248,113,113,0.07); }
+    .del-row-item:has(.del-row-check:checked) { background: color-mix(in srgb, var(--accent) 10%, transparent); }
+    .del-row-check { cursor: pointer; accent-color: var(--accent-soft); width: 13px; height: 13px; flex-shrink: 0; }
+    .del-row-item .row-idx { font-size: 0.7rem; color: var(--text-dim); min-width: 40px; }
+    .del-popup-empty { padding: 10px 14px; font-size: 0.82rem; color: var(--text-dim); }
+    .del-popup-footer {
+      padding: 8px 10px; border-top: 1px solid var(--border);
+      display: flex; gap: 6px; background: var(--bg-deep);
+    }
+    .del-popup-footer .btn-sm { flex: 1; text-align: center; font-size: 0.76rem; padding: 5px 8px; }
+
+    /* ── SRR legacy styles ── */
+    .srr-wrap { margin-bottom: 0; }
+    table.srr { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 480px; }
+    table.srr thead th {
+      padding: 10px 14px; text-align: center; font-size: 0.72rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.7px; background: var(--bg-raised);
+      border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+      white-space: nowrap; vertical-align: middle;
+    }
+    table.srr thead th:last-child { border-right: none; }
+    table.srr thead th.h-srr-lbl   { color: var(--text-muted); text-align: left; }
+    table.srr thead th.h-srr-spend { color: var(--orange); }
+    table.srr thead th.h-srr-rev   { color: var(--green); }
+    table.srr thead th.h-srr-roas  { color: var(--accent-soft); }
+    table.srr tbody tr { background: var(--bg-card); }
+    table.srr tbody tr:nth-child(even) { background: var(--bg-deep); }
+    table.srr tbody tr:hover { background: var(--row-hover); }
+    table.srr tbody td { padding: 7px 12px; text-align: center; border-right: 1px solid var(--border); border-bottom: 1px solid rgba(28,34,64,0.5); vertical-align: middle; }
+    table.srr tbody td:last-child { border-right: none; }
+    table.srr tbody td:first-child { text-align: left; }
+    table.srr tfoot td { padding: 11px 14px; background: var(--bg-raised); border-top: 1px solid var(--border); border-right: 1px solid var(--border); text-align: center; font-weight: 700; font-size: 0.88rem; }
+    table.srr tfoot td:last-child { border-right: none; }
+    table.srr tfoot td:first-child { text-align: left; }
+    .srr-totals-label { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); }
+    .srr-blended-box { display: inline-flex; align-items: baseline; gap: 4px; }
+    .srr-blended-val { font-size: 1.1rem; font-weight: 800; }
+    .srr-blended-lbl { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .srr-pct-warn { font-size: 0.68rem; margin-left: 4px; }
+    .srr-actions { padding: 10px 14px; border-top: 1px solid var(--border); background: var(--bg-deep); }
+
+    /* ── Import / template / export button variants ── */
+    .btn-sm.import { border-color: rgba(96,165,250,0.3); color: var(--blue); background: rgba(96,165,250,0.05); }
+    .btn-sm.import:hover { background: rgba(96,165,250,0.12); border-color: var(--blue); }
+    .btn-sm.tmpl { border-color: rgba(34,211,144,0.3); color: var(--green); background: rgba(34,211,144,0.05); }
+    .btn-sm.tmpl:hover { background: rgba(34,211,144,0.12); border-color: var(--green); }
+    .btn-sm.exp-csv { border-color: rgba(251,146,60,0.35); color: var(--orange); background: rgba(251,146,60,0.05); }
+    .btn-sm.exp-csv:hover { background: rgba(251,146,60,0.12); border-color: var(--orange); }
+    .btn-sm.exp-xls { border-color: rgba(74,222,128,0.35); color: #4ade80; background: rgba(74,222,128,0.05); }
+    .btn-sm.exp-xls:hover { background: rgba(74,222,128,0.13); border-color: #4ade80; }
+
+    /* ── Instance wrappers ── */
+    .cp-inst, .srr-inst {
+      margin: 0 0 14px; border: 1px solid var(--border);
+      border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow); transition: border-color 0.2s;
+    }
+    .cp-inst:hover, .srr-inst:hover { border-color: var(--border-hi); }
+    .inst-hdr {
+      display: flex; align-items: center; gap: 10px; padding: 10px 16px;
+      background: var(--bg-raised); border-bottom: 1px solid var(--border); flex-wrap: wrap;
+    }
+    .inst-name-inp {
+      background: transparent; border: 1px solid transparent; border-radius: 6px;
+      color: var(--text); font-size: 0.88rem; font-weight: 700;
+      padding: 4px 9px; outline: none; min-width: 110px; max-width: 260px; transition: all 0.2s;
+    }
+    .inst-name-inp:focus { border-color: var(--border-hi); background: var(--bg-deep); }
+    .inst-hdr-btns { display: flex; gap: 5px; margin-left: auto; flex-wrap: wrap; }
+    .cp-inst .srr-grid { gap: 0; margin: 0; border-radius: 0; }
+    .cp-inst .srr-card { border-radius: 0; border: none; border-right: 1px solid var(--border); }
+    .cp-inst .srr-card:last-child { border-right: none; }
+
+    /* ── Channel Performance grid ── */
+    .srr-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 0; }
+    @media (max-width: 700px) { .srr-grid { grid-template-columns: 1fr; } }
+    .srr-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+    .srr-card-title {
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 1.1px; color: var(--text-muted); background: var(--bg-raised);
+    }
+    .srr-card-hdr {
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; gap: 8px; background: var(--bg-raised);
+    }
+    .srr-card-hdr h3 { font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.9px; color: var(--text-muted); margin: 0; }
+    .srr-hdr-sub { font-size: 0.7rem; color: var(--text-dim); }
+    .srr-table-wrap { overflow-x: auto; }
+    table.srr-table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    table.srr-table thead th {
+      padding: 9px 13px; text-align: center; font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.7px; background: var(--bg-raised);
+      border-bottom: 1px solid var(--border); border-right: 1px solid var(--border);
+      white-space: nowrap; color: var(--text-muted);
+    }
+    table.srr-table thead th:first-child { text-align: left; }
+    table.srr-table thead th:last-child { border-right: none; }
+    table.srr-table tbody tr { background: var(--bg-card); transition: background 0.1s; }
+    table.srr-table tbody tr:nth-child(even) { background: var(--row-alt); }
+    table.srr-table tbody tr:hover { background: var(--row-hover); }
+    table.srr-table tbody td { padding: 8px 13px; text-align: center; border-right: 1px solid var(--border); border-bottom: 1px solid rgba(28,34,64,0.4); vertical-align: middle; }
+    table.srr-table tbody td:first-child { text-align: left; }
+    table.srr-table tbody td:last-child { border-right: none; }
+    .srr-total-row { background: var(--bg-raised) !important; }
+    .srr-total-row td { padding: 10px 13px; border-top: 1px solid var(--border) !important; border-right: 1px solid var(--border); font-weight: 700; font-size: 0.88rem; }
+    .srr-total-row td:last-child { border-right: none; }
+    .srr-total-val { font-weight: 700; font-size: 0.9rem; }
+
+    /* % bar cells */
+    .srr-pct-cell { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
+    .srr-bar-track { width: 56px; height: 5px; background: var(--border); border-radius: 3px; overflow: hidden; flex-shrink: 0; }
+    .srr-bar-fill { height: 100%; border-radius: 3px; transition: width 0.35s cubic-bezier(.4,0,.2,1); }
+    .srr-pct-val { font-size: 0.82rem; font-weight: 700; min-width: 46px; text-align: right; color: var(--accent-soft); }
+    .srr-lbl2 { font-size: 0.8rem; color: var(--text); }
+
+    /* ════════════════════════════════════
+       THEME DEFINITIONS
+       ════════════════════════════════════ */
+
+    /* ── Forest (Emerald) ── */
+    :root[data-theme="forest"] {
+      --bg:           #030d08;
+      --bg-card:      #071610;
+      --bg-raised:    #0c2018;
+      --bg-deep:      #030c06;
+      --border:       #0f2e1a;
+      --border-hi:    #1a4a2a;
+      --text:         #c8eed8;
+      --text-muted:   #4a7e5e;
+      --text-dim:     #1c4830;
+      --accent:       #16a34a;
+      --accent-soft:  #4ade80;
+      --bg-glow-1:    rgba(22,163,74,0.09);
+      --bg-glow-2:    rgba(74,222,128,0.05);
+      --nav-bg:       rgba(3,13,8,0.90);
+      --accent-glow:  rgba(22,163,74,0.14);
+      --bg-hover:     #0c2818;
+      --border-active:#1f6e35;
+      --row-alt:      #050f08;
+      --row-hover:    #0a2010;
+    }
+
+    /* ── Sunset (Amber) ── */
+    :root[data-theme="sunset"] {
+      --bg:           #0d0805;
+      --bg-card:      #181008;
+      --bg-raised:    #221508;
+      --bg-deep:      #090604;
+      --border:       #2e1c08;
+      --border-hi:    #4a2e0e;
+      --text:         #f0e0c8;
+      --text-muted:   #8a6840;
+      --text-dim:     #4a2e14;
+      --accent:       #d97706;
+      --accent-soft:  #fbbf24;
+      --bg-glow-1:    rgba(217,119,6,0.09);
+      --bg-glow-2:    rgba(251,191,36,0.05);
+      --nav-bg:       rgba(13,8,5,0.90);
+      --accent-glow:  rgba(217,119,6,0.14);
+      --bg-hover:     #2a1a08;
+      --border-active:#7a4810;
+      --row-alt:      #0f0a04;
+      --row-hover:    #1e1208;
+    }
+
+    /* ── Ocean (Cyan) ── */
+    :root[data-theme="ocean"] {
+      --bg:           #030e14;
+      --bg-card:      #061820;
+      --bg-raised:    #0a222e;
+      --bg-deep:      #020c10;
+      --border:       #0a2c3e;
+      --border-hi:    #0f4460;
+      --text:         #c0e4f2;
+      --text-muted:   #3a6a88;
+      --text-dim:     #0a3050;
+      --accent:       #0891b2;
+      --accent-soft:  #22d3ee;
+      --bg-glow-1:    rgba(8,145,178,0.09);
+      --bg-glow-2:    rgba(34,211,238,0.05);
+      --nav-bg:       rgba(3,14,20,0.90);
+      --accent-glow:  rgba(8,145,178,0.14);
+      --bg-hover:     #0a2030;
+      --border-active:#0f5878;
+      --row-alt:      #040e14;
+      --row-hover:    #081828;
+    }
+
+    /* ── Dark (Slate) ── */
+    :root[data-theme="dark"] {
+      --bg:           #0e0f14;
+      --bg-card:      #14151c;
+      --bg-raised:    #1c1e28;
+      --bg-deep:      #0a0b10;
+      --border:       #242638;
+      --border-hi:    #343660;
+      --text:         #d0d5e8;
+      --text-muted:   #585e80;
+      --text-dim:     #2e3358;
+      --accent:       #3b82f6;
+      --accent-soft:  #93c5fd;
+      --bg-glow-1:    rgba(59,130,246,0.07);
+      --bg-glow-2:    rgba(34,211,144,0.04);
+      --nav-bg:       rgba(14,15,20,0.92);
+      --accent-glow:  rgba(59,130,246,0.12);
+      --bg-hover:     #1e2245;
+      --border-active:#3b4480;
+      --row-alt:      #0c0d15;
+      --row-hover:    #141628;
+    }
+
+    /* ── Light ── */
+    :root[data-theme="light"] {
+      --bg:           #f0f2f8;
+      --bg-card:      #ffffff;
+      --bg-raised:    #e8eaf4;
+      --bg-deep:      #dde0ee;
+      --border:       #ced4e8;
+      --border-hi:    #b0b8d4;
+      --text:         #1a1d2e;
+      --text-muted:   #6b728a;
+      --text-dim:     #a8b0c8;
+      --accent:       #4f46e5;
+      --accent-soft:  #6366f1;
+      --green:        #16a34a;
+      --yellow:       #b45309;
+      --orange:       #c2410c;
+      --blue:         #1d4ed8;
+      --pink:         #be185d;
+      --red:          #dc2626;
+      --bg-glow-1:    rgba(79,70,229,0.06);
+      --bg-glow-2:    rgba(22,163,74,0.04);
+      --nav-bg:       rgba(240,242,248,0.94);
+      --accent-glow:  rgba(79,70,229,0.1);
+      --bg-hover:     #dde0ee;
+      --border-active:#9090d8;
+      --row-alt:      #f6f8ff;
+      --row-hover:    #eceff8;
+      --shadow:       0 4px 20px rgba(0,0,0,0.07);
+      --shadow-lg:    0 10px 50px rgba(0,0,0,0.12);
+    }
+    /* Light-specific overrides for elements that have dark-hardcoded styles */
+    :root[data-theme="light"] body {
+      background-image:
+        radial-gradient(ellipse 90% 50% at 15% 0%, rgba(79,70,229,0.05) 0%, transparent 55%),
+        radial-gradient(ellipse 70% 40% at 85% 100%, rgba(22,163,74,0.03) 0%, transparent 50%);
+    }
+    :root[data-theme="light"] .top-nav {
+      box-shadow: 0 1px 0 var(--border);
+    }
+    :root[data-theme="light"] h1 { color: #0f1220; }
+    :root[data-theme="light"] .nav-brand { color: #0f1220; }
+    :root[data-theme="light"] .card { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    :root[data-theme="light"] .table-wrap { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    :root[data-theme="light"] .cp-inst,
+    :root[data-theme="light"] .srr-inst { box-shadow: 0 2px 12px rgba(0,0,0,0.06); }
+    :root[data-theme="light"] .del-popup { box-shadow: 0 4px 24px rgba(0,0,0,0.12); }
+    :root[data-theme="light"] .modal-overlay { background: rgba(20,20,40,0.5); }
+    :root[data-theme="light"] .modal-box { box-shadow: 0 10px 50px rgba(0,0,0,0.15); }
+    :root[data-theme="light"] .rc-inp {
+      background: rgba(180,83,9,0.06);
+      border-color: rgba(180,83,9,0.2);
+    }
+    :root[data-theme="light"] .rc-inp:focus {
+      border-color: var(--yellow);
+      box-shadow: 0 0 0 2px rgba(180,83,9,0.12);
+    }
+    :root[data-theme="light"] ::-webkit-scrollbar-thumb { background: var(--border-hi); }
+
+    /* ── Theme Switcher UI ── */
+    .theme-switcher {
+      display: flex; align-items: center; gap: 6px;
+      margin-left: auto; padding-left: 16px;
+      border-left: 1px solid var(--border);
+    }
+    .theme-switcher-label {
+      font-size: 0.72rem; color: var(--text-dim); white-space: nowrap; font-weight: 500;
+    }
+    .theme-dots { display: flex; gap: 5px; align-items: center; }
+    .theme-dot {
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 2px solid transparent; cursor: pointer;
+      transition: transform 0.15s, border-color 0.15s;
+      position: relative;
+    }
+    .theme-dot:hover { transform: scale(1.2); }
+    .theme-dot.active { border-color: #fff; transform: scale(1.1); }
+    .theme-dot[data-theme="light"]   { background: linear-gradient(135deg, #f0f2f8, #c8ccde); border: 2px solid #b0b8d4; }
+    .theme-dot[data-theme="light"].active { border-color: #4f46e5; }
+    .theme-dot[data-theme="default"] { background: linear-gradient(135deg, #7c5af0, #0d1020); }
+    .theme-dot[data-theme="dark"]    { background: linear-gradient(135deg, #3b82f6, #14151c); }
+    .theme-dot[data-theme="forest"]  { background: linear-gradient(135deg, #16a34a, #071610); }
+    .theme-dot[data-theme="sunset"]  { background: linear-gradient(135deg, #d97706, #181008); }
+    .theme-dot[data-theme="ocean"]   { background: linear-gradient(135deg, #0891b2, #061820); }
+    /* Tooltip */
+    .theme-dot::after {
+      content: attr(title);
+      position: absolute; bottom: calc(100% + 6px); left: 50%;
+      transform: translateX(-50%);
+      background: var(--bg-raised); border: 1px solid var(--border-hi);
+      color: var(--text); font-size: 0.72rem; padding: 3px 8px;
+      border-radius: 5px; white-space: nowrap; pointer-events: none;
+      opacity: 0; transition: opacity 0.15s;
+    }
+    .theme-dot:hover::after { opacity: 1; }
+  </style>
+</head>
+<body>
+
+  <!-- ── Sticky Nav ── -->
+  <nav class="top-nav">
+    <div class="nav-brand">ROAS <span>Calc</span></div>
+    <div class="nav-links">
+      <a href="#roas-sim" class="nav-link" onclick="setActiveNav(this)">ROAS Simulator</a>
+      <a href="#raw-metrics" class="nav-link" onclick="setActiveNav(this)">Raw Metrics</a>
+      <a href="#channel-perf" class="nav-link" onclick="setActiveNav(this)">Channel Performance</a>
+      <a href="#blended-roas" class="nav-link" onclick="setActiveNav(this)">Blended ROAS</a>
+    </div>
+    <div class="theme-switcher">
+      <span class="theme-switcher-label">Theme</span>
+      <div class="theme-dots">
+        <button class="theme-dot" data-theme="light"   title="Light"    onclick="setTheme('light', this)"></button>
+        <button class="theme-dot active" data-theme="default" title="Midnight" onclick="setTheme('default', this)"></button>
+        <button class="theme-dot" data-theme="dark"    title="Dark"     onclick="setTheme('dark', this)"></button>
+        <button class="theme-dot" data-theme="forest"  title="Forest"   onclick="setTheme('forest', this)"></button>
+        <button class="theme-dot" data-theme="sunset"  title="Sunset"   onclick="setTheme('sunset', this)"></button>
+        <button class="theme-dot" data-theme="ocean"   title="Ocean"    onclick="setTheme('ocean', this)"></button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="page-content">
+
+  <div style="text-align:center;padding:28px 0 20px" id="roas-sim">
+    <h1>ROAS Dependency <span class="accent">Calculator</span></h1>
+    <p class="subtitle">See how changes in AOV, CTR, CVR, and CPM impact your Return on Ad Spend</p>
+  </div>
+
+  <!-- Formula -->
+  <div class="formula-banner">
+    <span class="formula-pill roas">ROAS</span>
+    <span class="formula-op">=</span>
+    <span class="formula-pill aov">AOV</span>
+    <span class="formula-op">×</span>
+    <span class="formula-pill ctr">CTR</span>
+    <span class="formula-op">×</span>
+    <span class="formula-pill cvr">CVR</span>
+    <span class="formula-op">× 1000 /</span>
+    <span class="formula-pill cpm">CPM</span>
+  </div>
+
+  <!-- Base ROAS + Reset -->
+  <div class="scenario-wrap" style="align-items:center;">
+    <label style="font-size:0.83rem;color:var(--text-muted);white-space:nowrap;font-weight:500;">Base ROAS</label>
+    <input type="number" id="base-roas" value="1" min="0.01" step="0.01"
+      style="width:96px;background:var(--bg-raised);border:1px solid var(--border-hi);border-radius:8px;
+             color:var(--accent-soft);font-size:1rem;font-weight:700;text-align:center;
+             padding:7px 10px;outline:none;"
+      oninput="update()" />
+    <span style="font-size:0.85rem;color:var(--text-dim);">×</span>
+    <button class="btn reset" onclick="resetAll()">Reset to 0%</button>
+  </div>
+
+  <!-- Sliders -->
+  <div class="grid">
+    <div class="card">
+      <h2>Adjust Variables (% Change)</h2>
+      <div class="var-row">
+        <span class="var-label var aov">AOV</span>
+        <input type="range" class="var-input aov" id="sl-aov" min="-99" max="500" step="1" value="10" oninput="syncFromSlider('aov')" />
+        <input type="number" class="var-pct-input" id="num-aov" value="10" min="-99" max="500" step="1" oninput="syncFromNumber('aov')" />
+        <span style="font-size:0.78rem;color:var(--text-dim)">%</span>
+      </div>
+      <div class="var-row">
+        <span class="var-label var ctr">CTR</span>
+        <input type="range" class="var-input ctr" id="sl-ctr" min="-99" max="500" step="1" value="-10" oninput="syncFromSlider('ctr')" />
+        <input type="number" class="var-pct-input" id="num-ctr" value="-10" min="-99" max="500" step="1" oninput="syncFromNumber('ctr')" />
+        <span style="font-size:0.78rem;color:var(--text-dim)">%</span>
+      </div>
+      <div class="var-row">
+        <span class="var-label var cvr">CVR</span>
+        <input type="range" class="var-input cvr" id="sl-cvr" min="-99" max="500" step="1" value="-10" oninput="syncFromSlider('cvr')" />
+        <input type="number" class="var-pct-input" id="num-cvr" value="-10" min="-99" max="500" step="1" oninput="syncFromNumber('cvr')" />
+        <span style="font-size:0.78rem;color:var(--text-dim)">%</span>
+      </div>
+      <div class="var-row">
+        <span class="var-label var cpm">CPM</span>
+        <input type="range" class="var-input cpm" id="sl-cpm" min="-99" max="500" step="1" value="-10" oninput="syncFromSlider('cpm')" />
+        <input type="number" class="var-pct-input" id="num-cpm" value="-10" min="-99" max="500" step="1" oninput="syncFromNumber('cpm')" />
+        <span style="font-size:0.78rem;color:var(--text-dim)">%</span>
+      </div>
+    </div>
+
+    <!-- Contribution Bars -->
+    <div class="card">
+      <h2>Each Variable's Multiplier Effect</h2>
+      <div class="breakdown" id="bars"></div>
+    </div>
+  </div>
+
+  <!-- ROAS Result -->
+  <div class="result-card">
+    <div class="result-metric">
+      <div class="metric-label">Base ROAS</div>
+      <div class="metric-value base" id="roas-base">1.00×</div>
+    </div>
+    <div class="result-metric">
+      <div class="metric-label">New ROAS</div>
+      <div class="metric-value new" id="roas-new">—</div>
+    </div>
+    <div class="result-metric">
+      <div class="metric-label">ROAS Change</div>
+      <div class="metric-value delta" id="roas-delta">—</div>
+      <div style="font-size:0.74rem;color:var(--text-muted);margin-top:6px;" id="roas-abs-change"></div>
+    </div>
+  </div>
+
+  <!-- Math Steps -->
+  <div class="math-box" id="math-steps"></div>
+
+  <!-- Insight -->
+  <div class="insight" id="insight-box"></div>
+
+  <!-- ══════════ RAW METRICS CALCULATOR ══════════ -->
+  <div id="raw-metrics" style="scroll-margin-top:52px"></div>
+  <div class="section-divider" id="section-divider">
+    <h2>Raw Metrics Calculator</h2>
+    <span class="linked-indicator" id="link-indicator" style="font-size:0.77rem;padding:3px 10px;border-radius:20px;background:var(--bg-deep);border:1px solid var(--border);white-space:nowrap;">&#9679; no row linked</span>
+    <hr>
+  </div>
+
+  <div class="table-wrap">
+    <table class="rc" id="rc-table">
+      <thead>
+        <tr>
+          <th style="width:20px;padding:0 4px"></th>
+          <th class="h-label" data-col-id="label">Label</th>
+          <th class="h-input" data-col-id="ctr">CTR<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('ctr',-1)">−</button><span class="dec-val" id="dv-ctr">2</span><button class="dec-btn" onclick="adjDec('ctr',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-input" data-col-id="cvr">CVR<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('cvr',-1)">−</button><span class="dec-val" id="dv-cvr">2</span><button class="dec-btn" onclick="adjDec('cvr',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-input" data-col-id="cpm">CPM<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('cpm',-1)">−</button><span class="dec-val" id="dv-cpm">2</span><button class="dec-btn" onclick="adjDec('cpm',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-calc" data-col-id="roas">ROAS<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('roas',-1)">−</button><span class="dec-val" id="dv-roas">4</span><button class="dec-btn" onclick="adjDec('roas',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-input" data-col-id="imp">Impressions<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('imp',-1)">−</button><span class="dec-val" id="dv-imp">0</span><button class="dec-btn" onclick="adjDec('imp',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-calc" data-col-id="clicks">Link Clicks<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('clicks',-1)">−</button><span class="dec-val" id="dv-clicks">0</span><button class="dec-btn" onclick="adjDec('clicks',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-calc" data-col-id="convs">Conversions<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('convs',-1)">−</button><span class="dec-val" id="dv-convs">0</span><button class="dec-btn" onclick="adjDec('convs',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-input" data-col-id="aov">AOV<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('aov',-1)">−</button><span class="dec-val" id="dv-aov">2</span><button class="dec-btn" onclick="adjDec('aov',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-calc" data-col-id="rev">Revenue<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('rev',-1)">−</button><span class="dec-val" id="dv-rev">0</span><button class="dec-btn" onclick="adjDec('rev',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-calc" data-col-id="spend">Amount Spend<br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('spend',-1)">−</button><span class="dec-val" id="dv-spend">0</span><button class="dec-btn" onclick="adjDec('spend',1)">+</button><span class="dec-lbl">dec</span></div></th>
+          <th class="h-act" data-col-id="act">Actions</th>
+        </tr>
+      </thead>
+      <!-- calc-body tbodies inserted here by JS -->
+    </table>
+  </div>
+
+  <!-- Delete Row Popup -->
+  <div class="del-popup" id="del-row-popup">
+    <div class="del-popup-header">
+      <span>Remove Rows</span>
+      <label class="del-sel-all-lbl" onclick="event.stopPropagation()">
+        <input type="checkbox" id="del-check-all" onchange="delToggleAll(this)"> All
+      </label>
+    </div>
+    <div id="del-popup-list"></div>
+    <div class="del-popup-footer">
+      <button class="btn-sm danger" id="del-confirm-btn" onclick="delConfirmRemove()">✕ Remove</button>
+      <button class="btn-sm" onclick="hideDelPopup()">Cancel</button>
+    </div>
+  </div>
+
+  <div class="table-actions">
+    <button class="btn-sm" style="border-color:#3b2e6e;color:#a78bfa;" onclick="openAddMetricModal()">+ Add Metric</button>
+    <button class="btn-sm" style="border-color:rgba(96,165,250,0.35);color:var(--blue);background:rgba(96,165,250,0.05);" onclick="openColPanel()">⊞ Column Rearrange</button>
+  </div>
+
+  <!-- ══════════ CHANNEL PERFORMANCE ══════════ -->
+  <div id="channel-perf" style="scroll-margin-top:52px"></div>
+  <div class="section-divider" style="margin:36px 0 18px;">
+    <h2>Channel Performance</h2>
+    <hr>
+    <button class="btn-sm" onclick="addCpInstance()" style="white-space:nowrap;flex-shrink:0">+ Add</button>
+  </div>
+  <div id="cp-sect"></div>
+
+  <!-- ══════════ BLENDED ROAS CALCULATOR ══════════ -->
+  <div id="blended-roas" style="scroll-margin-top:52px"></div>
+  <div class="section-divider" style="margin:36px 0 18px;">
+    <h2>Blended ROAS Calculator</h2>
+    <span style="font-size:0.72rem;color:var(--text-muted);white-space:nowrap">Σ(ROAS × Spend%) / Σ(Spend%)</span>
+    <hr>
+    <button class="btn-sm" onclick="addSrrInstance()" style="white-space:nowrap;flex-shrink:0">+ Add</button>
+  </div>
+  <div id="srr-sect"></div>
+
+  </div><!-- /.page-content -->
+
+  <!-- Column Rearrange Panel -->
+  <div class="col-panel-overlay" id="col-panel-overlay" onclick="colPanelOverlayClick(event)">
+    <div class="col-panel" id="col-panel">
+      <div class="col-panel-hdr">
+        <h3>Column Rearrange</h3>
+        <button class="col-panel-close" onclick="closeColPanel()" title="Close">×</button>
+      </div>
+      <div class="col-panel-fixed">Label &nbsp;·&nbsp; always first</div>
+      <div class="col-panel-body" id="col-panel-body"></div>
+      <div class="col-panel-footer">
+        <button class="btn-sm" onclick="colPanelShowAll()" style="border-color:rgba(34,211,144,0.3);color:var(--green);">Show All</button>
+        <button class="btn-sm" onclick="colPanelReset()" style="border-color:rgba(167,139,250,0.3);color:var(--accent-soft);">Reset Order</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Metric Modal -->
+  <div class="modal-overlay" id="metric-modal">
+    <div class="modal-box">
+      <h3>Add Custom Metric</h3>
+
+      <div class="modal-field">
+        <label>Metric Name</label>
+        <input type="text" id="modal-name" placeholder="e.g. Profit, CPL, CTR%" />
+      </div>
+
+      <div class="modal-field">
+        <label>Metric Type</label>
+        <div class="radio-group">
+          <label class="radio-opt selected" id="opt-input" onclick="selectModalType('input')">
+            <input type="radio" name="mtype" value="input" checked /> Input &nbsp;<small style="color:var(--text-dim)">user fills each row</small>
+          </label>
+          <label class="radio-opt" id="opt-derived" onclick="selectModalType('derived')">
+            <input type="radio" name="mtype" value="derived" /> Derived &nbsp;<small style="color:var(--text-dim)">calculated by formula</small>
+          </label>
+        </div>
+      </div>
+
+      <!-- Input options -->
+      <div class="modal-field" id="modal-input-opts">
+        <label>Format</label>
+        <div class="radio-group">
+          <label class="radio-opt selected" id="opt-num" onclick="selectModalFmt('number')">
+            <input type="radio" name="mfmt" value="number" checked /> Number
+          </label>
+          <label class="radio-opt" id="opt-pct" onclick="selectModalFmt('percent')">
+            <input type="radio" name="mfmt" value="percent" /> Percentage (%)
+          </label>
+        </div>
+      </div>
+
+      <!-- Derived options -->
+      <div class="modal-field" id="modal-derived-opts" style="display:none">
+        <label>Insert Variable</label>
+        <div class="var-chips" id="modal-var-chips"></div>
+        <label style="margin-top:12px">Formula</label>
+        <input type="text" class="formula-input" id="modal-formula" placeholder="e.g.  Revenue - Spend" />
+        <div class="formula-hint">Use variable names above with operators + − * / ( ). Example: <code style="color:#a78bfa">Revenue / Impressions * 1000</code></div>
+      </div>
+
+      <div class="modal-err" id="modal-err"></div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeMetricModal()">Cancel</button>
+        <button class="btn-confirm" onclick="confirmAddMetric()">Add Metric</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  function fmt(v) {
+    return v >= 0 ? `+${v.toFixed(1)}%` : `${v.toFixed(1)}%`;
+  }
+
+  function multiplier(pct) {
+    return 1 + pct / 100;
+  }
+
+  // Sync slider → number input
+  function syncFromSlider(key) {
+    const val = +document.getElementById('sl-' + key).value;
+    const numEl = document.getElementById('num-' + key);
+    numEl.value = val;
+    colorInput(numEl, val);
+    update();
+  }
+
+  // Sync number input → slider
+  function syncFromNumber(key) {
+    const numEl = document.getElementById('num-' + key);
+    let val = +numEl.value;
+    if (isNaN(val)) return;
+    // clamp slider (slider has fixed range; number input allows free entry)
+    const slEl = document.getElementById('sl-' + key);
+    slEl.value = Math.max(+slEl.min, Math.min(+slEl.max, val));
+    colorInput(numEl, val);
+    update();
+  }
+
+  function colorInput(el, val) {
+    el.className = 'var-pct-input ' + (val > 0 ? 'pos' : val < 0 ? 'neg' : 'neu');
+  }
+
+  // ── Link state ──
+  let linkedRow  = null;   // currently linked <tr> element (only one at a time)
+  let syncing    = false;
+  let rcBaseVals = { ctr: 2.1, cvr: 1.5, cpm: 8, aov: 36 };
+
+  function toggleRowLink(btn) {
+    const row = btn.closest('tr');
+    if (linkedRow === row) {
+      // clicking the already-linked row → unlink
+      unlinkRow();
+    } else {
+      // unlink whatever was linked before
+      if (linkedRow) unlinkRow();
+      // link this row
+      linkedRow = row;
+      rcBaseVals = {
+        ctr: parseFloat(row.querySelector('.rc-ctr').value) || rcBaseVals.ctr,
+        cvr: parseFloat(row.querySelector('.rc-cvr').value) || rcBaseVals.cvr,
+        cpm: parseFloat(row.querySelector('.rc-cpm').value) || rcBaseVals.cpm,
+        aov: parseFloat(row.querySelector('.rc-aov').value) || rcBaseVals.aov,
+      };
+      btn.classList.add('linked');
+      btn.textContent = 'Linked';
+      row.classList.add('rc-linked-row');
+      const ind = document.getElementById('link-indicator');
+      const label = row.querySelector('.rc-label-inp').value.trim();
+      ind.textContent = '● linked' + (label ? ': ' + label : '');
+      ind.classList.add('on');
+      document.getElementById('section-divider').classList.add('linked');
+      // push current % values to this row immediately
+      syncTopToBottom();
+    }
+  }
+
+  function unlinkRow() {
+    if (!linkedRow) return;
+    const btn = linkedRow.querySelector('.btn-row-link');
+    if (btn) { btn.classList.remove('linked'); btn.textContent = 'Link'; }
+    linkedRow.classList.remove('rc-linked-row');
+    linkedRow = null;
+    const ind = document.getElementById('link-indicator');
+    ind.textContent = '● no row linked';
+    ind.classList.remove('on');
+    document.getElementById('section-divider').classList.remove('linked');
+  }
+
+  function syncTopToBottom() {
+    if (!linkedRow) return;
+    const ctrPct = +document.getElementById('num-ctr').value || 0;
+    const cvrPct = +document.getElementById('num-cvr').value || 0;
+    const cpmPct = +document.getElementById('num-cpm').value || 0;
+    const aovPct = +document.getElementById('num-aov').value || 0;
+    linkedRow.querySelector('.rc-ctr').value = +(rcBaseVals.ctr * (1 + ctrPct / 100)).toFixed(6);
+    linkedRow.querySelector('.rc-cvr').value = +(rcBaseVals.cvr * (1 + cvrPct / 100)).toFixed(6);
+    linkedRow.querySelector('.rc-cpm').value = +(rcBaseVals.cpm * (1 + cpmPct / 100)).toFixed(6);
+    linkedRow.querySelector('.rc-aov').value = +(rcBaseVals.aov * (1 + aovPct / 100)).toFixed(6);
+    rcCalcOnly(linkedRow);
+  }
+
+  function syncBottomToTop() {
+    if (!linkedRow) return;
+    const rawCtr = parseFloat(linkedRow.querySelector('.rc-ctr').value);
+    const rawCvr = parseFloat(linkedRow.querySelector('.rc-cvr').value);
+    const rawCpm = parseFloat(linkedRow.querySelector('.rc-cpm').value);
+    const rawAov = parseFloat(linkedRow.querySelector('.rc-aov').value);
+    const ctrPct = rcBaseVals.ctr ? ((rawCtr / rcBaseVals.ctr) - 1) * 100 : 0;
+    const cvrPct = rcBaseVals.cvr ? ((rawCvr / rcBaseVals.cvr) - 1) * 100 : 0;
+    const cpmPct = rcBaseVals.cpm ? ((rawCpm / rcBaseVals.cpm) - 1) * 100 : 0;
+    const aovPct = rcBaseVals.aov ? ((rawAov / rcBaseVals.aov) - 1) * 100 : 0;
+    [['ctr', ctrPct], ['cvr', cvrPct], ['cpm', cpmPct], ['aov', aovPct]].forEach(([key, pct]) => {
+      const rounded = +pct.toFixed(4);
+      document.getElementById('sl-' + key).value = Math.max(-99, Math.min(500, rounded));
+      const numEl = document.getElementById('num-' + key);
+      numEl.value = rounded;
+      colorInput(numEl, rounded);
+    });
+    updateOnly();
+  }
+
+  function update() {
+    const baseRoas = Math.max(0.001, +document.getElementById('base-roas').value || 1);
+    const aovPct = +document.getElementById('num-aov').value || 0;
+    const ctrPct = +document.getElementById('num-ctr').value || 0;
+    const cvrPct = +document.getElementById('num-cvr').value || 0;
+    const cpmPct = +document.getElementById('num-cpm').value || 0;
+
+    // CPM is in denominator — lower CPM is good for ROAS
+    const mAov = multiplier(aovPct);
+    const mCtr = multiplier(ctrPct);
+    const mCvr = multiplier(cvrPct);
+    const mCpm = 1 / multiplier(cpmPct); // inverse
+
+    const totalMultiplier = mAov * mCtr * mCvr * mCpm;
+    const newRoas        = baseRoas * totalMultiplier;
+    const roasChange     = (totalMultiplier - 1) * 100;
+    const roasAbsDiff    = newRoas - baseRoas;
+
+    // Result card
+    document.getElementById('roas-base').textContent = baseRoas.toFixed(2) + '×';
+    document.getElementById('roas-new').textContent  = newRoas.toFixed(2) + '×';
+    const deltaEl = document.getElementById('roas-delta');
+    deltaEl.textContent = fmt(roasChange);
+    deltaEl.style.color = roasChange > 0 ? '#34d399' : roasChange < 0 ? '#f87171' : '#888';
+    const absEl = document.getElementById('roas-abs-change');
+    const absFmt = (roasAbsDiff >= 0 ? '+' : '') + roasAbsDiff.toFixed(2) + '× absolute';
+    absEl.textContent  = absFmt;
+    absEl.style.color  = roasAbsDiff >= 0 ? '#34d399' : '#f87171';
+
+    // Bars
+    const vars = [
+      { name: 'AOV', m: mAov, pct: (mAov - 1) * 100, color: '#34d399' },
+      { name: 'CTR', m: mCtr, pct: (mCtr - 1) * 100, color: '#60a5fa' },
+      { name: 'CVR', m: mCvr, pct: (mCvr - 1) * 100, color: '#f472b6' },
+      { name: 'CPM', m: mCpm, pct: (mCpm - 1) * 100, color: '#fb923c' },
+    ];
+
+    const barsHtml = vars.map(v => {
+      const barPct = Math.min(100, Math.abs(v.pct));
+      const sign = v.pct >= 0 ? '+' : '';
+      return `
+        <div class="bar-row">
+          <span class="bar-name" style="color:${v.color}">${v.name}</span>
+          <div class="bar-track">
+            <div class="bar-fill" style="width:${barPct}%;background:${v.color}"></div>
+          </div>
+          <span class="bar-pct" style="color:${v.pct >= 0 ? '#34d399' : '#f87171'}">${sign}${v.pct.toFixed(1)}%</span>
+        </div>`;
+    }).join('');
+    document.getElementById('bars').innerHTML = barsHtml;
+
+    // Math steps
+    document.getElementById('math-steps').innerHTML = `
+      <span class="step">New ROAS  =  Base ROAS × AOV_factor × CTR_factor × CVR_factor × (1 / CPM_factor)</span><br>
+      &nbsp;&nbsp;= ${baseRoas.toFixed(2)} × ${mAov.toFixed(4)} × ${mCtr.toFixed(4)} × ${mCvr.toFixed(4)} × ${mCpm.toFixed(4)}<br>
+      &nbsp;&nbsp;= <span class="highlight">${newRoas.toFixed(4)}</span>
+      &nbsp;→ ROAS changes by <span class="highlight">${fmt(roasChange)}</span>
+    `;
+
+    // Insight
+    let msg = '';
+    if (Math.abs(roasChange) < 0.05) {
+      msg = `<strong>Perfectly balanced:</strong> the positive and negative effects cancel out — ROAS is essentially unchanged at ${newRoas.toFixed(2)}×.`;
+    } else if (roasChange < 0) {
+      msg = `<strong>Net ROAS drop of ${Math.abs(roasChange).toFixed(2)}%</strong> — from ${baseRoas.toFixed(2)}× to ${newRoas.toFixed(2)}×.
+        The numerator (AOV × CTR × CVR) moved by ${fmt((mAov * mCtr * mCvr - 1) * 100)},
+        while the CPM change contributed ${fmt((mCpm - 1) * 100)} — net result: ${fmt(roasChange)}.`;
+    } else {
+      msg = `<strong>Net ROAS gain of ${roasChange.toFixed(2)}%</strong> — from ${baseRoas.toFixed(2)}× to ${newRoas.toFixed(2)}×.
+        The combined positive effects exceed the negative factors.`;
+    }
+    document.getElementById('insight-box').innerHTML = msg;
+
+    // Sync to linked row if one is active
+    if (linkedRow && !syncing) {
+      syncing = true;
+      syncTopToBottom();
+      syncing = false;
+    }
+    saveState();
+  }
+
+  // updateOnly: recalculate top display without triggering another sync
+  function updateOnly() {
+    const baseRoas = Math.max(0.001, +document.getElementById('base-roas').value || 1);
+    const aovPct = +document.getElementById('num-aov').value || 0;
+    const ctrPct = +document.getElementById('num-ctr').value || 0;
+    const cvrPct = +document.getElementById('num-cvr').value || 0;
+    const cpmPct = +document.getElementById('num-cpm').value || 0;
+    const mAov = multiplier(aovPct), mCtr = multiplier(ctrPct),
+          mCvr = multiplier(cvrPct), mCpm = 1 / multiplier(cpmPct);
+    const totalMultiplier = mAov * mCtr * mCvr * mCpm;
+    const newRoas = baseRoas * totalMultiplier;
+    const roasChange = (totalMultiplier - 1) * 100;
+    const roasAbsDiff = newRoas - baseRoas;
+    document.getElementById('roas-base').textContent = baseRoas.toFixed(2) + '×';
+    document.getElementById('roas-new').textContent  = newRoas.toFixed(2) + '×';
+    const deltaEl = document.getElementById('roas-delta');
+    deltaEl.textContent = fmt(roasChange);
+    deltaEl.style.color = roasChange > 0 ? '#34d399' : roasChange < 0 ? '#f87171' : '#888';
+    const absEl = document.getElementById('roas-abs-change');
+    absEl.textContent = (roasAbsDiff >= 0 ? '+' : '') + roasAbsDiff.toFixed(2) + '× absolute';
+    absEl.style.color = roasAbsDiff >= 0 ? '#34d399' : '#f87171';
+    const vars = [
+      { name:'AOV', m:mAov, pct:(mAov-1)*100, color:'#34d399' },
+      { name:'CTR', m:mCtr, pct:(mCtr-1)*100, color:'#60a5fa' },
+      { name:'CVR', m:mCvr, pct:(mCvr-1)*100, color:'#f472b6' },
+      { name:'CPM', m:mCpm, pct:(mCpm-1)*100, color:'#fb923c' },
+    ];
+    document.getElementById('bars').innerHTML = vars.map(v => {
+      const bp = Math.min(100, Math.abs(v.pct)), s = v.pct >= 0 ? '+' : '';
+      return `<div class="bar-row"><span class="bar-name" style="color:${v.color}">${v.name}</span><div class="bar-track"><div class="bar-fill" style="width:${bp}%;background:${v.color}"></div></div><span class="bar-pct" style="color:${v.pct>=0?'#34d399':'#f87171'}">${s}${v.pct.toFixed(1)}%</span></div>`;
+    }).join('');
+    document.getElementById('math-steps').innerHTML = `<span class="step">New ROAS = Base ROAS × AOV_factor × CTR_factor × CVR_factor × (1/CPM_factor)</span><br>&nbsp;&nbsp;= ${baseRoas.toFixed(2)} × ${mAov.toFixed(4)} × ${mCtr.toFixed(4)} × ${mCvr.toFixed(4)} × ${mCpm.toFixed(4)}<br>&nbsp;&nbsp;= <span class="highlight">${newRoas.toFixed(4)}</span> &nbsp;→ ROAS changes by <span class="highlight">${fmt(roasChange)}</span>`;
+  }
+
+  function resetAll() {
+    [['aov', 0], ['ctr', 0], ['cvr', 0], ['cpm', 0]].forEach(([key, val]) => {
+      document.getElementById('sl-' + key).value = val;
+      const numEl = document.getElementById('num-' + key);
+      numEl.value = val;
+      colorInput(numEl, val);
+    });
+    update();
+  }
+
+  // ── localStorage persistence ──
+  const STORAGE_KEY = 'roas_calc_v1';
+
+  function saveState() {
+    try {
+      const state = {
+        baseRoas: document.getElementById('base-roas').value,
+        pct: {
+          aov: document.getElementById('num-aov').value,
+          ctr: document.getElementById('num-ctr').value,
+          cvr: document.getElementById('num-cvr').value,
+          cpm: document.getElementById('num-cpm').value,
+        },
+        customCols,
+        colDecimals,
+        rcColDefs: rcColDefs.map(c => ({ id: c.id, visible: c.visible, custom: c.custom || false })),
+        calcs: calcInstances.map(inst => ({
+          id: inst.id,
+          label: inst.label,
+          rows: calcDataRows(inst.id).map(row => {
+            const customVals = {};
+            row.querySelectorAll('.rc-custom-inp').forEach(inp => { customVals[inp.dataset.colId] = inp.value; });
+            return {
+              label: row.querySelector('.rc-label-inp').value,
+              ctr:   row.querySelector('.rc-ctr').value,
+              cvr:   row.querySelector('.rc-cvr').value,
+              cpm:   row.querySelector('.rc-cpm').value,
+              imp:   row.querySelector('.rc-imp').value,
+              aov:   row.querySelector('.rc-aov').value,
+              customVals,
+            };
+          }),
+        })),
+      };
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch(e) {}
+  }
+
+  function loadState() {
+    let state = null;
+    try { state = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch(e) {}
+
+    if (state) {
+      // Restore top calculator
+      if (state.baseRoas) document.getElementById('base-roas').value = state.baseRoas;
+      if (state.pct) {
+        ['aov', 'ctr', 'cvr', 'cpm'].forEach(key => {
+          if (state.pct[key] == null) return;
+          const val = +state.pct[key];
+          document.getElementById('sl-' + key).value = Math.max(-99, Math.min(500, val));
+          const numEl = document.getElementById('num-' + key);
+          numEl.value = val;
+          colorInput(numEl, val);
+        });
+      }
+      // Restore decimal precision settings
+      if (state.colDecimals) {
+        colDecimals = { ...DEFAULT_DECIMALS, ...state.colDecimals };
+        applyDecimalsToUI();
+      }
+      // Restore custom column definitions (headers only — cells come via rcAddRow)
+      if (state.customCols && state.customCols.length) {
+        customCols = state.customCols;
+        customCols.forEach(col => {
+          addCustomColHeader(col);
+          if (!rcColDefs.find(c => c.id === col.id)) {
+            rcColDefs.push({ id: col.id, name: col.name, visible: true, custom: true });
+          }
+        });
+      }
+      // Restore calculator instances (new format: calcs[]; old format: rows[])
+      if (state.calcs && state.calcs.length) {
+        state.calcs.forEach(calc => {
+          addCalcInstance(calc.label, calc.id);
+          (calc.rows || []).forEach(d => rcAddRow(d, calc.id));
+        });
+      } else {
+        // Backward-compat: single calc saved under old 'rows' key
+        addCalcInstance('Calculator 1', 'calc_1');
+        const rows = state.rows && state.rows.length ? state.rows : [{ ctr: 2.1, cvr: 1.5, cpm: 8, imp: 3000000, aov: 36 }];
+        rows.forEach(d => rcAddRow(d, 'calc_1'));
+      }
+      // Restore column order & visibility
+      if (state.rcColDefs && state.rcColDefs.length) {
+        const saved = state.rcColDefs;
+        // Merge: reorder rcColDefs to match saved order, apply visibility
+        const reordered = [];
+        saved.forEach(s => {
+          const def = rcColDefs.find(c => c.id === s.id);
+          if (def) { def.visible = s.visible; reordered.push(def); }
+        });
+        // Append any cols not in saved (e.g. newly added built-ins)
+        rcColDefs.forEach(c => { if (!reordered.find(r => r.id === c.id)) reordered.push(c); });
+        rcColDefs = reordered;
+        applyRcColOrder();
+      }
+    } else {
+      // First visit defaults
+      ['aov', 'ctr', 'cvr', 'cpm'].forEach(key => colorInput(document.getElementById('num-' + key), +document.getElementById('num-' + key).value));
+      addCalcInstance('Calculator 1', 'calc_1');
+      rcAddRow({ ctr: 2.1, cvr: 1.5, cpm: 8, imp: 3000000, aov: 36 }, 'calc_1');
+    }
+    update();
+    applyDecimalsToUI();
+  }
+
+  // ══════════ RAW METRICS CALCULATOR ══════════
+
+  let rcRowCount = 0;
+
+  // Pure display update — no sync side-effects
+  function rcCalcOnly(row) {
+    const ctr  = parseFloat(row.querySelector('.rc-ctr').value)  / 100 || 0;
+    const cvr  = parseFloat(row.querySelector('.rc-cvr').value)  / 100 || 0;
+    const cpm  = parseFloat(row.querySelector('.rc-cpm').value)        || 0;
+    const imp  = parseFloat(row.querySelector('.rc-imp').value)        || 0;
+    const aov  = parseFloat(row.querySelector('.rc-aov').value)        || 0;
+    const clicks  = imp * ctr;
+    const convs   = clicks * cvr;
+    const revenue = convs * aov;
+    const spend   = (imp / 1000) * cpm;
+    const roas    = spend > 0 ? revenue / spend : 0;
+    row.querySelector('.rc-out-clicks').textContent = clicks  ? fmtDec(clicks,  'clicks') : '—';
+    row.querySelector('.rc-out-convs').textContent  = convs   ? fmtDec(convs,   'convs')  : '—';
+    row.querySelector('.rc-out-rev').textContent    = revenue ? '₹' + fmtDec(revenue, 'rev')   : '—';
+    row.querySelector('.rc-out-spend').textContent  = spend   ? '₹' + fmtDec(spend,   'spend') : '—';
+    const roasEl = row.querySelector('.rc-out-roas');
+    roasEl.textContent = roas ? fmtDec(roas, 'roas') + '×' : '—';
+    roasEl.style.color = roas >= 2 ? '#34d399' : roas >= 1 ? '#facc15' : '#f87171';
+    rcCalcDerived(row);
+    saveState();
+  }
+
+  // Called from oninput — calculates + syncs upward if this row is linked
+  function rcCalc(row) {
+    rcCalcOnly(row);
+    if (linkedRow === row && !syncing) {
+      syncing = true;
+      syncBottomToTop();
+      syncing = false;
+    }
+  }
+
+  function rcAddRow(defaults, calcId) {
+    rcRowCount++;
+    const d = defaults || { ctr: 2.1, cvr: 1.5, cpm: 8, imp: 3000000, aov: 36 };
+    let tbody = calcId
+      ? document.querySelector(`.calc-body[data-calc-id="${calcId}"]`)
+      : document.querySelector('.calc-body:last-of-type');
+    if (!tbody) tbody = document.querySelector('.calc-body');
+    if (!tbody) return;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="drag-cell"><span class="drag-handle" title="Drag to reorder">⠿</span></td>
+      <td data-col-id="label"><input class="rc-label-inp" type="text" value="${d.label||''}" placeholder="optional label" oninput="saveState()" /></td>
+      <td data-col-id="ctr"><input class="rc-inp rc-ctr" type="number" value="${d.ctr||''}" min="0" step="0.01" placeholder="%" oninput="rcCalc(this.closest('tr'))" /><span class="sfx">%</span></td>
+      <td data-col-id="cvr"><input class="rc-inp rc-cvr" type="number" value="${d.cvr||''}" min="0" step="0.01" placeholder="%" oninput="rcCalc(this.closest('tr'))" /><span class="sfx">%</span></td>
+      <td data-col-id="cpm"><input class="rc-inp rc-cpm" type="number" value="${d.cpm||''}" min="0" step="0.01" placeholder="₹"  oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="roas"><span class="rc-calc roas-val rc-out-roas">—</span></td>
+      <td data-col-id="imp"><input class="rc-inp rc-imp" type="number" value="${d.imp||''}" min="0" step="1000"   oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="clicks"><span class="rc-calc rc-out-clicks">—</span></td>
+      <td data-col-id="convs"><span class="rc-calc rc-out-convs">—</span></td>
+      <td data-col-id="aov"><input class="rc-inp rc-aov" type="number" value="${d.aov||''}" min="0" step="1"      oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="rev"><span class="rc-calc rc-out-rev">—</span></td>
+      <td data-col-id="spend"><span class="rc-calc rc-out-spend">—</span></td>
+      <td class="act-cell" data-col-id="act">
+        <button class="btn-row btn-row-link" onclick="toggleRowLink(this)">Link</button>
+        <button class="btn-row btn-row-dup"  onclick="rcDuplicateRow(this)">Copy</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+    rcAppendCustomCells(tr, d.customVals || {});
+    attachRcDrag(tr);
+    rcCalc(tr);
+  }
+
+  function rcDuplicateRow(btn) {
+    const row = btn.closest('tr');
+    const labelRaw = row.querySelector('.rc-label-inp').value.trim();
+    // Collect custom input values from source row
+    const srcCustomVals = {};
+    row.querySelectorAll('.rc-custom-inp').forEach(inp => { srcCustomVals[inp.dataset.colId] = inp.value; });
+    const d = {
+      ctr:   parseFloat(row.querySelector('.rc-ctr').value) || 0,
+      cvr:   parseFloat(row.querySelector('.rc-cvr').value) || 0,
+      cpm:   parseFloat(row.querySelector('.rc-cpm').value) || 0,
+      imp:   parseFloat(row.querySelector('.rc-imp').value) || 0,
+      aov:   parseFloat(row.querySelector('.rc-aov').value) || 0,
+      label: labelRaw ? labelRaw + ' (copy)' : '',
+      customVals: srcCustomVals,
+    };
+    rcRowCount++;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td class="drag-cell"><span class="drag-handle" title="Drag to reorder">⠿</span></td>
+      <td data-col-id="label"><input class="rc-label-inp" type="text" value="${d.label}" placeholder="optional label" oninput="saveState()" /></td>
+      <td data-col-id="ctr"><input class="rc-inp rc-ctr" type="number" value="${d.ctr}" min="0" step="0.01" placeholder="%" oninput="rcCalc(this.closest('tr'))" /><span class="sfx">%</span></td>
+      <td data-col-id="cvr"><input class="rc-inp rc-cvr" type="number" value="${d.cvr}" min="0" step="0.01" placeholder="%" oninput="rcCalc(this.closest('tr'))" /><span class="sfx">%</span></td>
+      <td data-col-id="cpm"><input class="rc-inp rc-cpm" type="number" value="${d.cpm}" min="0" step="0.01" placeholder="₹"  oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="roas"><span class="rc-calc roas-val rc-out-roas">—</span></td>
+      <td data-col-id="imp"><input class="rc-inp rc-imp" type="number" value="${d.imp}" min="0" step="1000"   oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="clicks"><span class="rc-calc rc-out-clicks">—</span></td>
+      <td data-col-id="convs"><span class="rc-calc rc-out-convs">—</span></td>
+      <td data-col-id="aov"><input class="rc-inp rc-aov" type="number" value="${d.aov}" min="0" step="1"      oninput="rcCalc(this.closest('tr'))" /></td>
+      <td data-col-id="rev"><span class="rc-calc rc-out-rev">—</span></td>
+      <td data-col-id="spend"><span class="rc-calc rc-out-spend">—</span></td>
+      <td class="act-cell" data-col-id="act">
+        <button class="btn-row btn-row-link" onclick="toggleRowLink(this)">Link</button>
+        <button class="btn-row btn-row-dup"  onclick="rcDuplicateRow(this)">Copy</button>
+      </td>
+    `;
+    row.after(tr);
+    rcAppendCustomCells(tr, d.customVals);
+    attachRcDrag(tr);
+    rcCalcOnly(tr);
+    saveState();
+  }
+
+  // ── Multi-calculator support ──
+  let calcInstances = [];
+  let nextCalcId = 1;
+  let activeDelCalcId = null;
+
+  function allDataRows() {
+    return Array.from(document.querySelectorAll('.calc-body tr:not(.calc-hdr-row)'));
+  }
+
+  function calcDataRows(calcId) {
+    const tbody = document.querySelector(`.calc-body[data-calc-id="${calcId}"]`);
+    return tbody ? Array.from(tbody.querySelectorAll('tr:not(.calc-hdr-row)')) : [];
+  }
+
+  function addCalcInstance(label, calcId) {
+    const id = calcId || ('calc_' + (nextCalcId++));
+    if (calcId) {
+      const n = parseInt(calcId.replace('calc_', ''));
+      if (!isNaN(n) && n >= nextCalcId) nextCalcId = n + 1;
+    }
+    const instanceLabel = label || ('Calculator ' + (calcInstances.length + 1));
+    calcInstances.push({ id, label: instanceLabel });
+
+    const tbody = document.createElement('tbody');
+    tbody.className = 'calc-body';
+    tbody.dataset.calcId = id;
+
+    const hdr = document.createElement('tr');
+    hdr.className = 'calc-hdr-row';
+    hdr.innerHTML = `<td colspan="100" class="calc-hdr-cell">
+      <div class="calc-hdr-inner">
+        <input class="calc-name-inp" type="text" value="${instanceLabel.replace(/"/g, '&quot;')}"
+          placeholder="Calculator name" oninput="renameCalc('${id}', this.value)" />
+        <div class="calc-hdr-btns">
+          <button class="btn-sm" onclick="rcAddRow({}, '${id}')">+ Row</button>
+          <button class="btn-sm danger" onclick="showDelRowPopup(this, '${id}')">− Row ▾</button>
+          <button class="btn-sm import" onclick="rcImport('${id}')">⬆ Import</button>
+          <button class="btn-sm tmpl" onclick="downloadTemplate('rc')">⬇ Template</button>
+          <button class="btn-sm exp-csv" onclick="exportRcCSV('${id}')">↓ CSV</button>
+          <button class="btn-sm exp-xls" onclick="exportRcExcel('${id}')">↓ Excel</button>
+          <button class="btn-sm" style="border-color:#3b2e6e;color:#a78bfa;" onclick="duplicateCalcInstance('${id}')">⧉ Duplicate</button>
+          <button class="btn-sm danger" onclick="removeCalcInstance('${id}')">✕ Remove</button>
+        </div>
+      </div>
+    </td>`;
+    tbody.appendChild(hdr);
+    document.getElementById('rc-table').appendChild(tbody);
+    return tbody;
+  }
+
+  function renameCalc(calcId, label) {
+    const inst = calcInstances.find(c => c.id === calcId);
+    if (inst) inst.label = label;
+    saveState();
+  }
+
+  function removeCalcInstance(calcId) {
+    if (calcInstances.length <= 1) return;
+    if (calcDataRows(calcId).some(r => r === linkedRow)) unlinkRow();
+    const tbody = document.querySelector(`.calc-body[data-calc-id="${calcId}"]`);
+    if (tbody) tbody.remove();
+    calcInstances = calcInstances.filter(c => c.id !== calcId);
+    saveState();
+  }
+
+  function duplicateCalcInstance(calcId) {
+    const srcRows = calcDataRows(calcId);
+    const srcInst = calcInstances.find(c => c.id === calcId);
+    const newLabel = (srcInst ? srcInst.label : 'Calculator') + ' (copy)';
+    const newTbody = addCalcInstance(newLabel);
+    const newCalcId = newTbody.dataset.calcId;
+    srcRows.forEach(row => {
+      const cv = {};
+      row.querySelectorAll('.rc-custom-inp').forEach(inp => { cv[inp.dataset.colId] = inp.value; });
+      rcAddRow({
+        label: row.querySelector('.rc-label-inp')?.value || '',
+        ctr:   row.querySelector('.rc-ctr')?.value || '',
+        cvr:   row.querySelector('.rc-cvr')?.value || '',
+        cpm:   row.querySelector('.rc-cpm')?.value || '',
+        imp:   row.querySelector('.rc-imp')?.value || '',
+        aov:   row.querySelector('.rc-aov')?.value || '',
+        customVals: cv,
+      }, newCalcId);
+    });
+    saveState();
+  }
+
+  // ── Unified multi-select del popup ──
+  let _delPopupCtx = null; // { type: 'rc'|'cp'|'srr', id }
+
+  function _buildDelPopup(items) {
+    // items: array of { label, linked? }
+    const list = document.getElementById('del-popup-list');
+    if (!items.length) {
+      list.innerHTML = '<div class="del-popup-empty">No rows to remove.</div>';
+    } else {
+      list.innerHTML = `<div class="del-popup-list-wrap">${items.map((item, i) => {
+        const linked = item.linked ? ' <span style="color:#34d399;font-size:0.65rem">● linked</span>' : '';
+        return `<label class="del-row-item" onclick="event.stopPropagation();delUpdateCount()">
+          <input type="checkbox" class="del-row-check" data-idx="${i}" onchange="delUpdateCount()">
+          <span class="row-idx">Row ${i + 1}</span>
+          <span>${item.label}${linked}</span>
+        </label>`;
+      }).join('')}</div>`;
+    }
+    document.getElementById('del-check-all').checked = false;
+    delUpdateCount();
+  }
+
+  function _showDelPopup(btn) {
+    const popup = document.getElementById('del-row-popup');
+    const rect  = btn.getBoundingClientRect();
+    popup.style.top  = (rect.bottom + 4) + 'px';
+    popup.style.left = Math.min(rect.left, window.innerWidth - 380) + 'px';
+    popup.classList.add('open');
+    setTimeout(() => document.addEventListener('click', closeDelPopupOutside, { once: true }), 0);
+  }
+
+  function showDelRowPopup(btn, calcId) {
+    activeDelCalcId = calcId;
+    _delPopupCtx = { type: 'rc', id: calcId };
+    const rows = calcDataRows(calcId);
+    _buildDelPopup(rows.map(row => ({
+      label:  row.querySelector('.rc-label-inp')?.value.trim() || '',
+      linked: row === linkedRow,
+    })));
+    _showDelPopup(btn);
+  }
+
+  function deleteRowByIndex(idx) { /* kept for compat, unused */ }
+
+  function hideDelPopup() {
+    document.getElementById('del-row-popup').classList.remove('open');
+    document.removeEventListener('click', closeDelPopupOutside);
+  }
+
+  function closeDelPopupOutside(e) {
+    const popup = document.getElementById('del-row-popup');
+    if (!popup.contains(e.target)) {
+      hideDelPopup();
+    } else {
+      document.addEventListener('click', closeDelPopupOutside, { once: true });
+    }
+  }
+
+  function delToggleAll(cb) {
+    document.querySelectorAll('#del-popup-list .del-row-check').forEach(c => c.checked = cb.checked);
+    delUpdateCount();
+  }
+
+  function delUpdateCount() {
+    const n   = document.querySelectorAll('#del-popup-list .del-row-check:checked').length;
+    const btn = document.getElementById('del-confirm-btn');
+    if (btn) btn.textContent = n > 0 ? `✕ Remove (${n})` : '✕ Remove';
+  }
+
+  function delConfirmRemove() {
+    const checks = Array.from(document.querySelectorAll('#del-popup-list .del-row-check'));
+    const idxs   = checks.map((c, i) => c.checked ? i : -1).filter(i => i !== -1);
+    const ctx    = _delPopupCtx;
+    hideDelPopup();
+    if (!idxs.length || !ctx) return;
+
+    if (ctx.type === 'rc') {
+      const allRows  = calcDataRows(ctx.id);
+      const toDelete = idxs.map(i => allRows[i]).filter(Boolean);
+      toDelete.forEach(row => { if (linkedRow === row) unlinkRow(); row.remove(); });
+      saveState();
+
+    } else if (ctx.type === 'cp') {
+      const snap     = [...(cpInstRows[ctx.id] || [])];
+      const toDelete = idxs.map(i => snap[i]).filter(Boolean);
+      // keep at least 1 row
+      const remain   = snap.filter(r => !toDelete.includes(r));
+      const actual   = remain.length ? toDelete : toDelete.slice(0, snap.length - 1);
+      actual.forEach(rid => {
+        cpInstRows[ctx.id] = cpInstRows[ctx.id].filter(r => r !== rid);
+        cpR1(ctx.id, rid)?.remove();
+        cpR2(ctx.id, rid)?.remove();
+      });
+      if (actual.length) cpCalc(ctx.id);
+
+    } else if (ctx.type === 'srr') {
+      const snap     = [...(srrInstRows[ctx.id] || [])];
+      const toDelete = idxs.map(i => snap[i]).filter(Boolean);
+      const remain   = snap.filter(r => !toDelete.includes(r));
+      const actual   = remain.length ? toDelete : toDelete.slice(0, snap.length - 1);
+      actual.forEach(rid => {
+        srrInstRows[ctx.id] = srrInstRows[ctx.id].filter(r => r !== rid);
+        srrR(ctx.id, rid)?.remove();
+      });
+      if (actual.length) srrCalc(ctx.id);
+    }
+  }
+
+  // ══════════ CUSTOM METRICS ══════════
+
+  let customCols = [];
+  const BUILTIN_VARS = ['CTR','CVR','CPM','Impressions','Clicks','Conversions','AOV','Revenue','Spend','ROAS'];
+
+  // ── Decimal precision per column ──
+  const DEFAULT_DECIMALS = { ctr:2, cvr:2, cpm:2, roas:4, imp:0, clicks:0, convs:0, aov:2, rev:0, spend:0 };
+  let colDecimals = { ...DEFAULT_DECIMALS };
+
+  function fmtDec(val, key) {
+    const d = colDecimals[key] ?? 0;
+    return val.toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+  }
+
+  function adjDec(key, delta) {
+    colDecimals[key] = Math.max(0, Math.min(8, (colDecimals[key] ?? 0) + delta));
+    const el = document.getElementById('dv-' + key);
+    if (el) el.textContent = colDecimals[key];
+    // For input columns update the step; for all columns re-render
+    const stepMap = { ctr:'.rc-ctr', cvr:'.rc-cvr', cpm:'.rc-cpm', imp:'.rc-imp', aov:'.rc-aov' };
+    if (stepMap[key]) {
+      const d = colDecimals[key];
+      const step = d === 0 ? '1' : (0.1 ** d).toFixed(d);
+      document.querySelectorAll(stepMap[key]).forEach(inp => inp.step = step);
+    }
+    // Re-render all calculated cells
+    allDataRows().forEach(row => rcCalcOnly(row));
+    saveState();
+  }
+
+  function applyDecimalsToUI() {
+    // Sync all header badges and input steps from colDecimals
+    Object.entries(colDecimals).forEach(([key, d]) => {
+      const el = document.getElementById('dv-' + key);
+      if (el) el.textContent = d;
+    });
+    const stepMap = { ctr:'.rc-ctr', cvr:'.rc-cvr', cpm:'.rc-cpm', imp:'.rc-imp', aov:'.rc-aov' };
+    Object.entries(stepMap).forEach(([key, sel]) => {
+      const d = colDecimals[key] ?? 0;
+      const step = d === 0 ? '1' : (0.1 ** d).toFixed(d);
+      document.querySelectorAll(sel).forEach(inp => inp.step = step);
+    });
+  }
+
+  // Normalise variable name casing in a formula so 'SPEND', 'spend', 'Spend' all work
+  function normalizeFormula(formula, varNames) {
+    return varNames.reduce((f, name) =>
+      f.replace(new RegExp(`\\b${name}\\b`, 'gi'), name), formula);
+  }
+
+  // Build the canonical variable-name for a custom col (used both in eval and in chips)
+  function colVarName(col) { return col.name.replace(/\W+/g, '_'); }
+
+  // Append custom column <td> cells to a newly created row
+  function rcAppendCustomCells(tr, customVals = {}) {
+    const actCell = tr.querySelector('.act-cell');
+    customCols.forEach(col => {
+      const td = document.createElement('td');
+      td.dataset.colId = col.id;
+      if (col.type === 'input') {
+        const val = customVals[col.id] != null ? customVals[col.id] : '';
+        const sfx = col.format === 'percent' ? '<span class="sfx">%</span>' : '';
+        td.innerHTML = `<input class="rc-inp rc-custom-inp" data-col-id="${col.id}" type="number" value="${val}" step="any" placeholder="—" oninput="rcCalc(this.closest('tr'))" />${sfx}`;
+      } else {
+        td.innerHTML = `<span class="rc-calc rc-custom-derived" data-col-id="${col.id}">—</span>`;
+      }
+      tr.insertBefore(td, actCell);
+    });
+  }
+
+  // Evaluate derived columns for a row
+  function rcCalcDerived(row) {
+    const derived = customCols.filter(c => c.type === 'derived');
+    if (!derived.length) return;
+    const ctr  = parseFloat(row.querySelector('.rc-ctr').value) || 0;
+    const cvr  = parseFloat(row.querySelector('.rc-cvr').value) || 0;
+    const cpm  = parseFloat(row.querySelector('.rc-cpm').value) || 0;
+    const imp  = parseFloat(row.querySelector('.rc-imp').value) || 0;
+    const aov  = parseFloat(row.querySelector('.rc-aov').value) || 0;
+    const clicks  = imp * (ctr / 100);
+    const convs   = clicks * (cvr / 100);
+    const revenue = convs * aov;
+    const spend   = (imp / 1000) * cpm;
+    const roas    = spend > 0 ? revenue / spend : 0;
+    // Start with all built-in vars
+    const vars = { CTR: ctr, CVR: cvr, CPM: cpm, Impressions: imp, AOV: aov,
+                   Clicks: clicks, Conversions: convs, Revenue: revenue, Spend: spend, ROAS: roas };
+    // Add ALL custom cols in order — input cols first, then derived (so derived-from-derived chains work)
+    const allVarNames = [...BUILTIN_VARS];
+    customCols.forEach(col => {
+      const vname = colVarName(col);
+      allVarNames.push(vname);
+      if (col.type === 'input') {
+        const inp = row.querySelector(`.rc-custom-inp[data-col-id="${col.id}"]`);
+        vars[vname] = inp ? parseFloat(inp.value) || 0 : 0;
+      }
+      // derived cols are filled in below, in order
+    });
+    derived.forEach(col => {
+      const span = row.querySelector(`.rc-custom-derived[data-col-id="${col.id}"]`);
+      if (!span) return;
+      try {
+        const formula = normalizeFormula(col.formula, allVarNames);
+        const keys = Object.keys(vars), vals = Object.values(vars);
+        const result = new Function(...keys, `'use strict'; return (${formula});`)(...vals);
+        if (!isFinite(result)) { span.textContent = '∞'; span.style.color = '#f87171'; return; }
+        // Make this derived result available to subsequent derived cols
+        vars[colVarName(col)] = result;
+        span.textContent = fmtDec(result, col.id);
+        span.style.color = result >= 0 ? '#c4b5fd' : '#f87171';
+      } catch(e) { span.textContent = 'err'; span.style.color = '#f87171'; }
+    });
+  }
+
+  // Add header <th> only (used during loadState before rows exist)
+  function addCustomColHeader(col) {
+    const thead = document.querySelector('#rc-table thead tr');
+    const actTh = thead.querySelector('.h-act');
+    const th = document.createElement('th');
+    th.className = 'th-custom';
+    th.dataset.colId = col.id;
+    const dv = colDecimals[col.id] ?? 2;
+    th.innerHTML = `<span class="th-custom-name">${col.name}</span>
+      <span class="th-custom-badge ${col.type==='input' ? 'badge-input' : 'badge-derived'}">${col.type==='input' ? (col.format==='percent' ? 'input %' : 'input #') : 'derived'}</span>
+      <button class="btn-del-col" onclick="removeCustomCol('${col.id}')" title="Remove">×</button>
+      <br><div class="dec-ctrl"><button class="dec-btn" onclick="adjDec('${col.id}',-1)">−</button><span class="dec-val" id="dv-${col.id}">${dv}</span><button class="dec-btn" onclick="adjDec('${col.id}',1)">+</button><span class="dec-lbl">dec</span></div>`;
+    thead.insertBefore(th, actTh);
+  }
+
+  // Add header + cells to all existing rows
+  function addCustomCol(col) {
+    customCols.push(col);
+    addCustomColHeader(col);
+    // Add to rcColDefs so panel tracks it
+    if (!rcColDefs.find(c => c.id === col.id)) {
+      rcColDefs.push({ id: col.id, name: col.name, visible: true, custom: true });
+    }
+    allDataRows().forEach(row => {
+      const actCell = row.querySelector('.act-cell');
+      const td = document.createElement('td');
+      td.dataset.colId = col.id;
+      if (col.type === 'input') {
+        const sfx = col.format === 'percent' ? '<span class="sfx">%</span>' : '';
+        td.innerHTML = `<input class="rc-inp rc-custom-inp" data-col-id="${col.id}" type="number" value="" step="any" placeholder="—" oninput="rcCalc(this.closest('tr'))" />${sfx}`;
+      } else {
+        td.innerHTML = `<span class="rc-calc rc-custom-derived" data-col-id="${col.id}">—</span>`;
+      }
+      row.insertBefore(td, actCell);
+      if (col.type === 'derived') rcCalcDerived(row);
+    });
+    saveState();
+  }
+
+  function removeCustomCol(id) {
+    customCols = customCols.filter(c => c.id !== id);
+    rcColDefs = rcColDefs.filter(c => c.id !== id);
+    const th = document.querySelector(`th[data-col-id="${id}"]`);
+    if (th) th.remove();
+    document.querySelectorAll(`[data-col-id="${id}"]`).forEach(el => el.closest('td')?.remove());
+    saveState();
+  }
+
+  // ── Modal state ──
+  let modalType = 'input';
+  let modalFmt  = 'number';
+
+  function openAddMetricModal() {
+    document.getElementById('modal-name').value    = '';
+    document.getElementById('modal-formula').value = '';
+    document.getElementById('modal-err').textContent = '';
+    selectModalType('input');
+    selectModalFmt('number');
+    // Build var chips: builtins + ALL previously added custom cols (input & derived)
+    const builtinChips = BUILTIN_VARS.map(v =>
+      `<button class="var-chip" onclick="insertVar('${v}')">${v}</button>`);
+    const customChips = customCols.map(col => {
+      const vname = colVarName(col);
+      const badge = col.type === 'input'
+        ? `<span style="font-size:0.6rem;color:#facc15;margin-left:3px">#</span>`
+        : `<span style="font-size:0.6rem;color:#a78bfa;margin-left:3px">f(x)</span>`;
+      return `<button class="var-chip" style="${col.type==='derived'?'border-color:#3b2e6e;':''}" onclick="insertVar('${vname}')">${col.name}${badge}</button>`;
+    });
+    document.getElementById('modal-var-chips').innerHTML = [...builtinChips, ...customChips].join('');
+    document.getElementById('metric-modal').classList.add('open');
+  }
+
+  function closeMetricModal() {
+    document.getElementById('metric-modal').classList.remove('open');
+  }
+
+  function selectModalType(type) {
+    modalType = type;
+    document.getElementById('opt-input').classList.toggle('selected', type === 'input');
+    document.getElementById('opt-derived').classList.toggle('selected', type === 'derived');
+    document.getElementById('modal-input-opts').style.display   = type === 'input'   ? '' : 'none';
+    document.getElementById('modal-derived-opts').style.display = type === 'derived' ? '' : 'none';
+  }
+
+  function selectModalFmt(fmt) {
+    modalFmt = fmt;
+    document.getElementById('opt-num').classList.toggle('selected', fmt === 'number');
+    document.getElementById('opt-pct').classList.toggle('selected', fmt === 'percent');
+  }
+
+  function insertVar(name) {
+    const inp = document.getElementById('modal-formula');
+    const pos = inp.selectionStart;
+    inp.value = inp.value.substring(0, pos) + name + inp.value.substring(inp.selectionEnd);
+    inp.focus();
+    inp.setSelectionRange(pos + name.length, pos + name.length);
+  }
+
+  function confirmAddMetric() {
+    const name  = document.getElementById('modal-name').value.trim();
+    const errEl = document.getElementById('modal-err');
+    errEl.textContent = '';
+    if (!name) { errEl.textContent = 'Metric name is required.'; return; }
+    if (customCols.some(c => c.name.toLowerCase() === name.toLowerCase()))
+      { errEl.textContent = 'A metric with this name already exists.'; return; }
+    const col = {
+      id: 'cc_' + Date.now(),
+      name,
+      type: modalType,
+      format:  modalType === 'input'   ? modalFmt : null,
+      formula: modalType === 'derived' ? document.getElementById('modal-formula').value.trim() : null,
+    };
+    if (col.type === 'derived') {
+      if (!col.formula) { errEl.textContent = 'Formula is required for derived metrics.'; return; }
+      // Normalise casing before saving
+      const allVarNames = [...BUILTIN_VARS, ...customCols.map(colVarName)];
+      col.formula = normalizeFormula(col.formula, allVarNames);
+      try {
+        const tv = { CTR:2,CVR:1.5,CPM:8,Impressions:1e6,Clicks:20000,Conversions:300,AOV:50,Revenue:15000,Spend:8000,ROAS:1.875 };
+        // Add dummy values for existing custom cols
+        customCols.forEach(c => { tv[colVarName(c)] = 1; });
+        const r = new Function(...Object.keys(tv), `'use strict'; return (${col.formula});`)(...Object.values(tv));
+        if (typeof r !== 'number') throw new Error('result is not a number');
+      } catch(e) { errEl.textContent = 'Formula error: ' + e.message; return; }
+    }
+    addCustomCol(col);
+    closeMetricModal();
+  }
+
+  // Close modal on overlay click
+  document.getElementById('metric-modal').addEventListener('click', e => {
+    if (e.target === document.getElementById('metric-modal')) closeMetricModal();
+  });
+
+  // ══════════ COLUMN REARRANGE PANEL ══════════
+  const RC_COL_DEFAULTS = [
+    { id: 'ctr',    name: 'CTR' },
+    { id: 'cvr',    name: 'CVR' },
+    { id: 'cpm',    name: 'CPM' },
+    { id: 'roas',   name: 'ROAS' },
+    { id: 'imp',    name: 'Impressions' },
+    { id: 'clicks', name: 'Link Clicks' },
+    { id: 'convs',  name: 'Conversions' },
+    { id: 'aov',    name: 'AOV' },
+    { id: 'rev',    name: 'Revenue' },
+    { id: 'spend',  name: 'Amount Spend' },
+  ];
+  let rcColDefs = RC_COL_DEFAULTS.map(c => ({ ...c, visible: true }));
+  let _colPanelDragSrc = null;
+
+  function openColPanel() {
+    renderColPanel();
+    document.getElementById('col-panel-overlay').classList.add('open');
+  }
+
+  function closeColPanel() {
+    document.getElementById('col-panel-overlay').classList.remove('open');
+  }
+
+  function colPanelOverlayClick(e) {
+    if (e.target === document.getElementById('col-panel-overlay')) closeColPanel();
+  }
+
+  function renderColPanel() {
+    const body = document.getElementById('col-panel-body');
+    body.innerHTML = rcColDefs.map(col => `
+      <div class="col-item${col.visible ? '' : ' col-hidden'}" data-col-id="${col.id}" draggable="true">
+        <span class="col-item-handle" title="Drag to reorder">⠿</span>
+        <span class="col-item-name">${col.name}${col.custom ? ' <span style="font-size:0.65rem;color:var(--accent-soft);opacity:0.7">custom</span>' : ''}</span>
+        <button class="col-item-toggle" onclick="toggleColVisible('${col.id}')" title="${col.visible ? 'Hide column' : 'Show column'}">${col.visible ? '×' : '+'}</button>
+      </div>
+    `).join('');
+    body.querySelectorAll('.col-item').forEach(item => _attachColItemDrag(item));
+  }
+
+  function toggleColVisible(colId) {
+    const col = rcColDefs.find(c => c.id === colId);
+    if (!col) return;
+    col.visible = !col.visible;
+    applyRcColOrder();
+    renderColPanel();
+  }
+
+  function colPanelShowAll() {
+    rcColDefs.forEach(c => c.visible = true);
+    applyRcColOrder();
+    renderColPanel();
+  }
+
+  function colPanelReset() {
+    const defaultOrder = RC_COL_DEFAULTS.map(d => d.id);
+    const builtinDefs = rcColDefs.filter(c => !c.custom);
+    const customDefs  = rcColDefs.filter(c =>  c.custom);
+    // Restore default order for built-ins, keep custom at end, all visible
+    rcColDefs = [
+      ...defaultOrder.map(id => builtinDefs.find(c => c.id === id)).filter(Boolean).map(c => ({ ...c, visible: true })),
+      ...customDefs.map(c => ({ ...c, visible: true })),
+    ];
+    applyRcColOrder();
+    renderColPanel();
+  }
+
+  function _attachColItemDrag(item) {
+    item.addEventListener('dragstart', e => {
+      _colPanelDragSrc = item;
+      item.classList.add('col-row-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+    });
+    item.addEventListener('dragend', () => {
+      item.classList.remove('col-row-dragging');
+      document.querySelectorAll('.col-dragging-over-top,.col-dragging-over-bot')
+        .forEach(el => el.classList.remove('col-dragging-over-top','col-dragging-over-bot'));
+      _colPanelDragSrc = null;
+    });
+    item.addEventListener('dragover', e => {
+      if (!_colPanelDragSrc || _colPanelDragSrc === item) return;
+      e.preventDefault();
+      const r = item.getBoundingClientRect();
+      document.querySelectorAll('.col-dragging-over-top,.col-dragging-over-bot')
+        .forEach(el => el.classList.remove('col-dragging-over-top','col-dragging-over-bot'));
+      item.classList.add(e.clientY < r.top + r.height / 2 ? 'col-dragging-over-top' : 'col-dragging-over-bot');
+    });
+    item.addEventListener('dragleave', () =>
+      item.classList.remove('col-dragging-over-top','col-dragging-over-bot'));
+    item.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!_colPanelDragSrc || _colPanelDragSrc === item) return;
+      const srcId = _colPanelDragSrc.dataset.colId;
+      const tgtId = item.dataset.colId;
+      const r = item.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      const si = rcColDefs.findIndex(c => c.id === srcId);
+      const [moved] = rcColDefs.splice(si, 1);
+      const ti = rcColDefs.findIndex(c => c.id === tgtId);
+      rcColDefs.splice(before ? ti : ti + 1, 0, moved);
+      item.classList.remove('col-dragging-over-top','col-dragging-over-bot');
+      applyRcColOrder();
+      renderColPanel();
+    });
+  }
+
+  function applyRcColOrder() {
+    const thead = document.querySelector('#rc-table thead tr');
+    const actTh = thead.querySelector('[data-col-id="act"]');
+    // Reorder & show/hide header cells
+    rcColDefs.forEach(col => {
+      const th = thead.querySelector(`[data-col-id="${col.id}"]`);
+      if (th) { thead.insertBefore(th, actTh); th.style.display = col.visible ? '' : 'none'; }
+    });
+    // Apply to all data rows
+    document.querySelectorAll('#rc-table .calc-body tr:not(.calc-hdr-row)').forEach(row => {
+      const actTd = row.querySelector('[data-col-id="act"]');
+      if (!actTd) return;
+      rcColDefs.forEach(col => {
+        const td = row.querySelector(`td[data-col-id="${col.id}"]`);
+        if (td) { row.insertBefore(td, actTd); td.style.display = col.visible ? '' : 'none'; }
+      });
+    });
+    saveState();
+  }
+
+  // ══════════ DRAG-AND-DROP HELPERS ══════════
+  let _dragSrc = null; // { el, type, iid, rid }
+
+  function _dndClear() {
+    document.querySelectorAll('.drag-over-top,.drag-over-bot').forEach(r =>
+      r.classList.remove('drag-over-top','drag-over-bot'));
+  }
+
+  function attachRcDrag(tr) {
+    tr.draggable = true;
+    tr.addEventListener('dragstart', e => {
+      _dragSrc = { el: tr, type: 'rc' };
+      tr.classList.add('row-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+    });
+    tr.addEventListener('dragend', () => {
+      tr.classList.remove('row-dragging');
+      _dndClear(); _dragSrc = null;
+    });
+    tr.addEventListener('dragover', e => {
+      if (!_dragSrc || _dragSrc.type !== 'rc' || _dragSrc.el === tr) return;
+      e.preventDefault();
+      const r = tr.getBoundingClientRect();
+      _dndClear();
+      tr.classList.add(e.clientY < r.top + r.height / 2 ? 'drag-over-top' : 'drag-over-bot');
+    });
+    tr.addEventListener('dragleave', () => tr.classList.remove('drag-over-top','drag-over-bot'));
+    tr.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!_dragSrc || _dragSrc.el === tr || _dragSrc.type !== 'rc') return;
+      const r = tr.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      before ? tr.parentElement.insertBefore(_dragSrc.el, tr) : tr.after(_dragSrc.el);
+      tr.classList.remove('drag-over-top','drag-over-bot');
+      saveState();
+    });
+  }
+
+  function attachCpDrag(tr1, rid, iid) {
+    tr1.draggable = true;
+    tr1.addEventListener('dragstart', e => {
+      _dragSrc = { el: tr1, type: 'cp', rid, iid };
+      tr1.classList.add('row-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+    });
+    tr1.addEventListener('dragend', () => {
+      tr1.classList.remove('row-dragging');
+      _dndClear(); _dragSrc = null;
+    });
+    tr1.addEventListener('dragover', e => {
+      if (!_dragSrc || _dragSrc.type !== 'cp' || _dragSrc.iid !== iid || _dragSrc.el === tr1) return;
+      e.preventDefault();
+      const r = tr1.getBoundingClientRect();
+      _dndClear();
+      tr1.classList.add(e.clientY < r.top + r.height / 2 ? 'drag-over-top' : 'drag-over-bot');
+    });
+    tr1.addEventListener('dragleave', () => tr1.classList.remove('drag-over-top','drag-over-bot'));
+    tr1.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!_dragSrc || _dragSrc.el === tr1 || _dragSrc.type !== 'cp' || _dragSrc.iid !== iid) return;
+      const srcRid = _dragSrc.rid;
+      const r = tr1.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      // Reorder card 1
+      before ? tr1.parentElement.insertBefore(_dragSrc.el, tr1) : tr1.after(_dragSrc.el);
+      // Sync card 2 mirror
+      const tr2src = cpR2(iid, srcRid), tr2tgt = cpR2(iid, rid);
+      if (tr2src && tr2tgt) {
+        before ? tr2tgt.parentElement.insertBefore(tr2src, tr2tgt) : tr2tgt.after(tr2src);
+      }
+      // Sync order array
+      const rows = cpInstRows[iid];
+      const si = rows.indexOf(srcRid);
+      if (si !== -1) rows.splice(si, 1);
+      const ti = rows.indexOf(rid);
+      if (ti !== -1) rows.splice(before ? ti : ti + 1, 0, srcRid);
+      tr1.classList.remove('drag-over-top','drag-over-bot');
+      cpSave();
+    });
+  }
+
+  function attachSrrDrag(tr, rid, iid) {
+    tr.draggable = true;
+    tr.addEventListener('dragstart', e => {
+      _dragSrc = { el: tr, type: 'srr', rid, iid };
+      tr.classList.add('row-dragging');
+      e.dataTransfer.effectAllowed = 'move';
+      e.dataTransfer.setData('text/plain', '');
+    });
+    tr.addEventListener('dragend', () => {
+      tr.classList.remove('row-dragging');
+      _dndClear(); _dragSrc = null;
+    });
+    tr.addEventListener('dragover', e => {
+      if (!_dragSrc || _dragSrc.type !== 'srr' || _dragSrc.iid !== iid || _dragSrc.el === tr) return;
+      e.preventDefault();
+      const r = tr.getBoundingClientRect();
+      _dndClear();
+      tr.classList.add(e.clientY < r.top + r.height / 2 ? 'drag-over-top' : 'drag-over-bot');
+    });
+    tr.addEventListener('dragleave', () => tr.classList.remove('drag-over-top','drag-over-bot'));
+    tr.addEventListener('drop', e => {
+      e.preventDefault();
+      if (!_dragSrc || _dragSrc.el === tr || _dragSrc.type !== 'srr' || _dragSrc.iid !== iid) return;
+      const srcRid = _dragSrc.rid;
+      const r = tr.getBoundingClientRect();
+      const before = e.clientY < r.top + r.height / 2;
+      before ? tr.parentElement.insertBefore(_dragSrc.el, tr) : tr.after(_dragSrc.el);
+      // Sync order array
+      const rows = srrInstRows[iid];
+      const si = rows.indexOf(srcRid);
+      if (si !== -1) rows.splice(si, 1);
+      const ti = rows.indexOf(rid);
+      if (ti !== -1) rows.splice(before ? ti : ti + 1, 0, srcRid);
+      tr.classList.remove('drag-over-top','drag-over-bot');
+      srrSave();
+    });
+  }
+
+  // ══════════ SHARED CSV HELPERS ══════════
+  function parseCSV(text) {
+    return text.split(/\r?\n/).map(line => {
+      const cols = []; let cur = '', inQ = false;
+      for (const ch of line) {
+        if (ch === '"') { inQ = !inQ; }
+        else if (ch === ',' && !inQ) { cols.push(cur.trim()); cur = ''; }
+        else cur += ch;
+      }
+      cols.push(cur.trim()); return cols;
+    }).filter(r => r.some(c => c));
+  }
+  function downloadCSV(content, filename) {
+    const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+  function downloadTemplate(type) {
+    const templates = {
+      rc:  'Label,CTR (%),CVR (%),CPM,Impressions,AOV\nMeta Campaign,2.5,1.8,8.50,500000,650\nGoogle Search,3.1,2.2,12.00,300000,750\n',
+      cp:  'Label,Spend,Revenue\nMeta,50000,120000\nGoogle,30000,80000\nAmazon,20000,45000\n',
+      srr: 'Label,Spend %,Revenue %,ROAS\nMeta,40,50,2.50\nGoogle,35,35,2.00\nAmazon,25,15,1.20\n',
+    };
+    const names = { rc: 'raw_metrics_template.csv', cp: 'channel_performance_template.csv', srr: 'blended_roas_template.csv' };
+    downloadCSV(templates[type], names[type]);
+  }
+  // ── Export helpers ──
+  function _dateSuffix() {
+    const d = new Date(), pad = n => String(n).padStart(2,'0');
+    return `${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}`;
+  }
+  function _xmlEsc(v) {
+    return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function _toCSVStr(rows) {
+    return rows.map(row => row.map(c => {
+      const s = String(c == null ? '' : c);
+      return (s.includes(',') || s.includes('"') || s.includes('\n'))
+        ? '"' + s.replace(/"/g,'""') + '"' : s;
+    }).join(',')).join('\r\n');
+  }
+  function _exportExcel(sheetRows, filename, sheetName) {
+    sheetName = sheetName || 'Sheet1';
+    let xml = `<?xml version="1.0"?>\r\n<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">\r\n<Worksheet ss:Name="${_xmlEsc(sheetName)}">\r\n<Table>\r\n`;
+    sheetRows.forEach(row => {
+      xml += '<Row>';
+      row.forEach(cell => {
+        const v = cell == null ? '' : cell;
+        const isNum = v !== '' && !isNaN(Number(v)) && String(v).trim() !== '';
+        xml += isNum
+          ? `<Cell><Data ss:Type="Number">${_xmlEsc(v)}</Data></Cell>`
+          : `<Cell><Data ss:Type="String">${_xmlEsc(v)}</Data></Cell>`;
+      });
+      xml += '</Row>\r\n';
+    });
+    xml += '</Table>\r\n</Worksheet>\r\n</Workbook>';
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8;' });
+    const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: filename });
+    a.click(); URL.revokeObjectURL(a.href);
+  }
+  function _cleanCell(v) {
+    return String(v == null ? '' : v).replace(/[₹×,]/g,'').replace(/—/g,'').trim();
+  }
+  function _safeName(s) {
+    return (s || 'export').replace(/[^a-z0-9]/gi,'_');
+  }
+
+  // ── RC Export ──
+  const _RC_COL_DATA = {
+    ctr:    r => r.querySelector('.rc-ctr')?.value || '',
+    cvr:    r => r.querySelector('.rc-cvr')?.value || '',
+    cpm:    r => r.querySelector('.rc-cpm')?.value || '',
+    roas:   r => _cleanCell(r.querySelector('.rc-out-roas')?.textContent),
+    imp:    r => r.querySelector('.rc-imp')?.value || '',
+    clicks: r => _cleanCell(r.querySelector('.rc-out-clicks')?.textContent),
+    convs:  r => _cleanCell(r.querySelector('.rc-out-convs')?.textContent),
+    aov:    r => r.querySelector('.rc-aov')?.value || '',
+    rev:    r => _cleanCell(r.querySelector('.rc-out-rev')?.textContent),
+    spend:  r => _cleanCell(r.querySelector('.rc-out-spend')?.textContent),
+  };
+  function rcExportData(calcId) {
+    const inst = calcInstances.find(c => c.id === calcId);
+    const visCols = rcColDefs.filter(c => c.visible);
+    const header = ['Label', ...visCols.map(c => c.name)];
+    const dataRows = calcDataRows(calcId).map(row => [
+      row.querySelector('.rc-label-inp')?.value || '',
+      ...visCols.map(col => _RC_COL_DATA[col.id]?.(row) ?? '')
+    ]);
+    return { name: inst?.label || 'Raw Metrics', rows: [header, ...dataRows] };
+  }
+  function exportRcCSV(calcId) {
+    const { name, rows } = rcExportData(calcId);
+    downloadCSV(_toCSVStr(rows), _safeName(name) + '_' + _dateSuffix() + '.csv');
+  }
+  function exportRcExcel(calcId) {
+    const { name, rows } = rcExportData(calcId);
+    _exportExcel(rows, _safeName(name) + '_' + _dateSuffix() + '.xls', name);
+  }
+
+  // ── CP Export ──
+  function cpExportData(iid) {
+    const name = document.querySelector(`#cp-inst-${iid} .inst-name-inp`)?.value || 'Channel Performance';
+    const rows = cpInstRows[iid] || [];
+    const b1Rows = rows.map(rid => {
+      const r = cpR1(iid, rid); if (!r) return null;
+      return [
+        r.querySelector('.cp-label')?.value || '',
+        r.querySelector('.cp-spend')?.value || '',
+        r.querySelector('.cp-rev')?.value   || '',
+        _cleanCell(r.querySelector('.cp-out-roas')?.textContent),
+      ];
+    }).filter(Boolean);
+    const tsEl = document.getElementById(`cp-ts-${iid}`);
+    const trEl = document.getElementById(`cp-tr-${iid}`);
+    const toEl = document.getElementById(`cp-to-${iid}`);
+    const b2Rows = rows.map(rid => {
+      const r2 = cpR2(iid, rid); if (!r2) return null;
+      return [
+        r2.querySelector('.cp-lbl2')?.textContent || '',
+        _cleanCell(r2.querySelector('.cp-spend-pct')?.textContent),
+        _cleanCell(r2.querySelector('.cp-rev-pct')?.textContent),
+        _cleanCell(r2.querySelector('.cp-roas2')?.textContent),
+      ];
+    }).filter(Boolean);
+    const psEl = document.getElementById(`cp-ps-${iid}`);
+    const prEl = document.getElementById(`cp-pr-${iid}`);
+    const poEl = document.getElementById(`cp-po-${iid}`);
+    const allRows = [
+      ['--- Spend & Revenue ---'],
+      ['Channel','Spend (₹)','Revenue (₹)','ROAS'],
+      ...b1Rows,
+      ['Total', _cleanCell(tsEl?.textContent), _cleanCell(trEl?.textContent), _cleanCell(toEl?.textContent)],
+      [],
+      ['--- % Breakdown ---'],
+      ['Channel','Spend %','Revenue %','ROAS'],
+      ...b2Rows,
+      ['Total', _cleanCell(psEl?.textContent), _cleanCell(prEl?.textContent), _cleanCell(poEl?.textContent)],
+    ];
+    return { name, rows: allRows };
+  }
+  function exportCpCSV(iid) {
+    const { name, rows } = cpExportData(iid);
+    downloadCSV(_toCSVStr(rows), _safeName(name) + '_' + _dateSuffix() + '.csv');
+  }
+  function exportCpExcel(iid) {
+    const { name, rows } = cpExportData(iid);
+    _exportExcel(rows, _safeName(name) + '_' + _dateSuffix() + '.xls', name);
+  }
+
+  // ── SRR Export ──
+  function srrExportData(iid) {
+    const name = document.querySelector(`#srr-inst-${iid} .inst-name-inp`)?.value || 'Blended ROAS';
+    const rows = srrInstRows[iid] || [];
+    const dataRows = rows.map(rid => {
+      const r = srrR(iid, rid); if (!r) return null;
+      return [
+        r.querySelector('.srr-label')?.value     || '',
+        r.querySelector('.srr-spend-inp')?.value || '',
+        r.querySelector('.srr-rev-inp')?.value   || '',
+        r.querySelector('.srr-roas-inp')?.value  || '',
+      ];
+    }).filter(Boolean);
+    const spEl = document.getElementById(`srr-tsp-${iid}`);
+    const rvEl = document.getElementById(`srr-trp-${iid}`);
+    const brEl = document.getElementById(`srr-br-${iid}`);
+    const totalRow = [
+      'Total',
+      _cleanCell(spEl?.textContent),
+      _cleanCell(rvEl?.textContent),
+      _cleanCell(brEl?.textContent) + '× Blended',
+    ];
+    return { name, rows: [['Channel','Spend %','Revenue %','ROAS'], ...dataRows, totalRow] };
+  }
+  function exportSrrCSV(iid) {
+    const { name, rows } = srrExportData(iid);
+    downloadCSV(_toCSVStr(rows), _safeName(name) + '_' + _dateSuffix() + '.csv');
+  }
+  function exportSrrExcel(iid) {
+    const { name, rows } = srrExportData(iid);
+    _exportExcel(rows, _safeName(name) + '_' + _dateSuffix() + '.xls', name);
+  }
+
+  function openFilePicker(accept, cb) {
+    const inp = Object.assign(document.createElement('input'), { type: 'file', accept });
+    inp.onchange = e => { const f = e.target.files[0]; if (!f) return; const r = new FileReader(); r.onload = ev => cb(ev.target.result); r.readAsText(f); };
+    inp.click();
+  }
+  function rcImport(calcId) {
+    openFilePicker('.csv', text => {
+      const rows = parseCSV(text);
+      const hdrs = rows[0]?.map(h => h.toLowerCase().replace(/[^a-z]/g,'')) || [];
+      const idx  = k => hdrs.findIndex(h => h.includes(k));
+      const iLbl = idx('label'), iCtr = idx('ctr'), iCvr = idx('cvr'), iCpm = idx('cpm'), iImp = idx('imp'), iAov = idx('aov');
+      calcDataRows(calcId).forEach(r => { if (linkedRow === r) unlinkRow(); r.remove(); });
+      const inst = calcInstances.find(i => i.id === calcId);
+      if (inst) inst.rows = [];
+      rows.slice(1).forEach(cols => {
+        rcAddRow({ label: iLbl>=0?cols[iLbl]:'', ctr: iCtr>=0?cols[iCtr]:'', cvr: iCvr>=0?cols[iCvr]:'',
+                   cpm: iCpm>=0?cols[iCpm]:'', imp: iImp>=0?cols[iImp]:'', aov: iAov>=0?cols[iAov]:'' }, calcId);
+      });
+      if (!calcDataRows(calcId).length) rcAddRow({}, calcId);
+      saveState();
+    });
+  }
+
+  // ══════════ CHANNEL PERFORMANCE (multi-instance) ══════════
+  const CP_KEY = 'roas_cp_v1';
+  let cpInsts = [];
+  let cpInstRows = {};
+  let cpNextInstId = 1;
+  let cpNextRowId = 1;
+
+  function cpR1(iid, rid) { return document.querySelector(`#cp-b1-${iid} tr[data-rid="${rid}"]`); }
+  function cpR2(iid, rid) { return document.querySelector(`#cp-b2-${iid} tr[data-rid="${rid}"]`); }
+
+  function cpCalc(iid) {
+    const rows = cpInstRows[iid] || [];
+    let totalSpend = 0, totalRev = 0;
+    const data = rows.map(rid => {
+      const r = cpR1(iid, rid); if (!r) return null;
+      const spend = parseFloat(r.querySelector('.cp-spend').value) || 0;
+      const rev   = parseFloat(r.querySelector('.cp-rev').value)   || 0;
+      const roas  = spend > 0 ? rev / spend : 0;
+      totalSpend += spend; totalRev += rev;
+      return { rid, spend, rev, roas, label: r.querySelector('.cp-label').value.trim() };
+    }).filter(Boolean);
+
+    const overall = totalSpend > 0 ? totalRev / totalSpend : 0;
+    const fmtM    = v => v.toLocaleString('en-IN', { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+    const roasClr = r => r >= 2 ? '#34d399' : r >= 1 ? '#facc15' : r > 0 ? '#f87171' : '#555';
+
+    data.forEach(({ rid, spend, roas }) => {
+      const el = cpR1(iid, rid)?.querySelector('.cp-out-roas');
+      if (el) { el.textContent = spend > 0 ? roas.toFixed(2) + '×' : '—'; el.style.color = roasClr(roas); }
+    });
+    const tsEl = document.getElementById(`cp-ts-${iid}`);
+    const trEl = document.getElementById(`cp-tr-${iid}`);
+    const toEl = document.getElementById(`cp-to-${iid}`);
+    if (tsEl) tsEl.textContent = totalSpend ? '₹' + fmtM(totalSpend) : '—';
+    if (trEl) trEl.textContent = totalRev   ? '₹' + fmtM(totalRev)   : '—';
+    if (toEl) { toEl.textContent = overall ? overall.toFixed(2) + '×' : '—'; toEl.style.color = roasClr(overall); }
+
+    data.forEach(({ rid, spend, rev, roas, label }) => {
+      const r2 = cpR2(iid, rid); if (!r2) return;
+      r2.querySelector('.cp-lbl2').textContent = label || '—';
+      const sp = totalSpend > 0 ? spend / totalSpend * 100 : 0;
+      const rv = totalRev   > 0 ? rev   / totalRev   * 100 : 0;
+      r2.querySelector('.cp-spend-bar').style.width = sp.toFixed(2) + '%';
+      r2.querySelector('.cp-spend-pct').textContent = totalSpend > 0 ? sp.toFixed(1) + '%' : '—';
+      r2.querySelector('.cp-rev-bar').style.width   = rv.toFixed(2) + '%';
+      r2.querySelector('.cp-rev-pct').textContent   = totalRev   > 0 ? rv.toFixed(1) + '%' : '—';
+      const re = r2.querySelector('.cp-roas2');
+      re.textContent = roas ? roas.toFixed(2) + '×' : '—'; re.style.color = roasClr(roas);
+    });
+    const psEl = document.getElementById(`cp-ps-${iid}`);
+    const prEl = document.getElementById(`cp-pr-${iid}`);
+    const poEl = document.getElementById(`cp-po-${iid}`);
+    if (psEl) psEl.textContent = totalSpend > 0 ? '100.0%' : '—';
+    if (prEl) prEl.textContent = totalRev   > 0 ? '100.0%' : '—';
+    if (poEl) { poEl.textContent = overall ? overall.toFixed(2) + '×' : '—'; poEl.style.color = roasClr(overall); }
+
+    cpSave();
+  }
+
+  function addCpInstance(label, instId) {
+    const id = instId || ('cpi_' + (cpNextInstId++));
+    if (!cpInsts.includes(id)) cpInsts.push(id);
+    cpInstRows[id] = cpInstRows[id] || [];
+    const lbl = label || ('Instance ' + cpInsts.length);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'cp-inst'; wrap.id = 'cp-inst-' + id;
+    wrap.innerHTML = `
+      <div class="inst-hdr">
+        <input class="inst-name-inp" value="${lbl.replace(/"/g,'&quot;')}" onchange="cpSave()" />
+        <div class="inst-hdr-btns">
+          <button class="btn-sm" onclick="cpAddRow({}, '${id}')">+ Row</button>
+          <button class="btn-sm danger" onclick="showCpDelPopup(this,'${id}')">− Row ▾</button>
+          <button class="btn-sm import" onclick="cpImport('${id}')">⬆ Import</button>
+          <button class="btn-sm tmpl" onclick="downloadTemplate('cp')">⬇ Template</button>
+          <button class="btn-sm exp-csv" onclick="exportCpCSV('${id}')">↓ CSV</button>
+          <button class="btn-sm exp-xls" onclick="exportCpExcel('${id}')">↓ Excel</button>
+          <button class="btn-sm" style="border-color:#3b2e6e;color:#a78bfa;" onclick="cpDuplicate('${id}')">⧉ Duplicate</button>
+          <button class="btn-sm danger" onclick="cpRemoveInst('${id}')">✕ Remove</button>
+        </div>
+      </div>
+      <div class="srr-grid">
+        <div class="srr-card">
+          <div class="srr-card-title">Spend &amp; Revenue</div>
+          <div class="srr-table-wrap">
+            <table class="srr-table">
+              <thead><tr><th style="width:20px;padding:0 4px"></th><th>Channel</th><th>Spend (₹)</th><th>Revenue (₹)</th><th>ROAS</th><th></th></tr></thead>
+              <tbody id="cp-b1-${id}"></tbody>
+              <tfoot><tr class="srr-total-row">
+                <td>Total</td>
+                <td id="cp-ts-${id}" class="srr-total-val">—</td>
+                <td id="cp-tr-${id}" class="srr-total-val">—</td>
+                <td id="cp-to-${id}" class="srr-total-val" style="color:#34d399">—</td>
+                <td></td>
+              </tr></tfoot>
+            </table>
+          </div>
+        </div>
+        <div class="srr-card">
+          <div class="srr-card-title">% Breakdown</div>
+          <div class="srr-table-wrap">
+            <table class="srr-table">
+              <thead><tr><th>Channel</th><th>Spend %</th><th>Revenue %</th><th>ROAS</th></tr></thead>
+              <tbody id="cp-b2-${id}"></tbody>
+              <tfoot><tr class="srr-total-row">
+                <td>Total</td>
+                <td id="cp-ps-${id}" class="srr-total-val">—</td>
+                <td id="cp-pr-${id}" class="srr-total-val">—</td>
+                <td id="cp-po-${id}" class="srr-total-val" style="color:#34d399">—</td>
+              </tr></tfoot>
+            </table>
+          </div>
+        </div>
+      </div>`;
+    document.getElementById('cp-sect').appendChild(wrap);
+  }
+
+  function cpAddRow(d, iid) {
+    d = d || {};
+    const rid = 'cpr_' + (cpNextRowId++);
+    cpInstRows[iid].push(rid);
+
+    const tr1 = document.createElement('tr');
+    tr1.dataset.rid = rid;
+    tr1.innerHTML = `
+      <td class="drag-cell"><span class="drag-handle" title="Drag to reorder">⠿</span></td>
+      <td><input class="rc-label-inp cp-label" type="text" value="${(d.label||'').replace(/"/g,'&quot;')}" placeholder="e.g. Meta" oninput="cpCalc('${iid}')" /></td>
+      <td><input class="rc-inp cp-spend" type="number" value="${d.spend||''}" min="0" step="any" placeholder="₹" oninput="cpCalc('${iid}')" /></td>
+      <td><input class="rc-inp cp-rev" type="number" value="${d.rev||''}" min="0" step="any" placeholder="₹" oninput="cpCalc('${iid}')" /></td>
+      <td><span class="rc-calc cp-out-roas">—</span></td>
+      <td class="act-cell">
+        <button class="btn-row btn-row-dup" title="Copy row" onclick="cpDupRow('${rid}','${iid}')">Copy</button>
+        <button class="btn-row btn-row-del" title="Remove" onclick="cpDelRow('${rid}','${iid}')">✕</button>
+      </td>`;
+    document.getElementById(`cp-b1-${iid}`).appendChild(tr1);
+    attachCpDrag(tr1, rid, iid);
+
+    const tr2 = document.createElement('tr');
+    tr2.dataset.rid = rid;
+    tr2.innerHTML = `
+      <td><span class="srr-lbl2 cp-lbl2">—</span></td>
+      <td><div class="srr-pct-cell"><div class="srr-bar-track"><div class="srr-bar-fill cp-spend-bar" style="width:0%;background:#fb923c99"></div></div><span class="srr-pct-val cp-spend-pct">—</span></div></td>
+      <td><div class="srr-pct-cell"><div class="srr-bar-track"><div class="srr-bar-fill cp-rev-bar" style="width:0%;background:#34d39999"></div></div><span class="srr-pct-val cp-rev-pct" style="color:#34d399">—</span></div></td>
+      <td><span class="rc-calc cp-roas2">—</span></td>`;
+    document.getElementById(`cp-b2-${iid}`).appendChild(tr2);
+    cpCalc(iid);
+  }
+
+  function cpDelRow(rid, iid) {
+    const rows = cpInstRows[iid];
+    if (!rows || rows.length <= 1) return;
+    if (rid === null) rid = rows[rows.length - 1];
+    cpInstRows[iid] = rows.filter(r => r !== rid);
+    cpR1(iid, rid)?.remove();
+    cpR2(iid, rid)?.remove();
+    cpCalc(iid);
+  }
+
+  function cpRemoveInst(iid) {
+    if (cpInsts.length <= 1) return;
+    cpInsts = cpInsts.filter(i => i !== iid);
+    delete cpInstRows[iid];
+    document.getElementById('cp-inst-' + iid)?.remove();
+    cpSave();
+  }
+
+  function cpDuplicate(iid) {
+    const rows = cpInstRows[iid] || [];
+    const srcName = document.querySelector(`#cp-inst-${iid} .inst-name-inp`)?.value || 'Instance';
+    const newId = 'cpi_' + (cpNextInstId++);
+    const dataArr = rows.map(rid => {
+      const r = cpR1(iid, rid);
+      return { label: r?.querySelector('.cp-label').value||'', spend: r?.querySelector('.cp-spend').value||'', rev: r?.querySelector('.cp-rev').value||'' };
+    });
+    addCpInstance(srcName + ' (copy)', newId);
+    dataArr.forEach(d => cpAddRow(d, newId));
+    cpCalc(newId);
+  }
+
+  // ── CP row-level copy ──
+  function cpDupRow(rid, iid) {
+    const r = cpR1(iid, rid);
+    if (!r) return;
+    const d = {
+      label: r.querySelector('.cp-label')?.value  || '',
+      spend: r.querySelector('.cp-spend')?.value  || '',
+      rev:   r.querySelector('.cp-rev')?.value    || '',
+    };
+    cpAddRow(d, iid);
+    // cpAddRow appended to the end — move it to right after the source row
+    const rows  = cpInstRows[iid];
+    const newRid = rows[rows.length - 1];
+    const srcIdx = rows.indexOf(rid);
+    rows.splice(rows.length - 1, 1);
+    rows.splice(srcIdx + 1, 0, newRid);
+    cpR1(iid, rid)?.after(cpR1(iid, newRid));
+    cpR2(iid, rid)?.after(cpR2(iid, newRid));
+    cpCalc(iid);
+  }
+
+  // ── CP "− Row ▾" popup ──
+  let _activeCpDelIid = null;
+
+  function showCpDelPopup(btn, iid) {
+    _activeCpDelIid = iid;
+    _delPopupCtx = { type: 'cp', id: iid };
+    const rows = cpInstRows[iid] || [];
+    _buildDelPopup(rows.map(rid => {
+      const r = cpR1(iid, rid);
+      return { label: r?.querySelector('.cp-label')?.value.trim() || '' };
+    }));
+    _showDelPopup(btn);
+  }
+
+  function cpDeleteRowByPopup(idx) { /* kept for compat */ }
+
+  function cpImport(iid) {
+    openFilePicker('.csv', text => {
+      const rows = parseCSV(text);
+      const hdrs = rows[0]?.map(h => h.toLowerCase().replace(/[^a-z]/g,'')) || [];
+      const idx  = k => hdrs.findIndex(h => h.includes(k));
+      const iLbl = idx('label'), iSp = idx('spend'), iRv = idx('rev');
+      const rids = [...(cpInstRows[iid] || [])];
+      rids.forEach(rid => { cpR1(iid, rid)?.remove(); cpR2(iid, rid)?.remove(); });
+      cpInstRows[iid] = [];
+      rows.slice(1).forEach(cols => cpAddRow({
+        label: iLbl>=0?cols[iLbl]:'', spend: iSp>=0?cols[iSp]:'', rev: iRv>=0?cols[iRv]:''
+      }, iid));
+      if (!cpInstRows[iid].length) cpAddRow({}, iid);
+    });
+  }
+
+  function cpSave() {
+    try {
+      localStorage.setItem(CP_KEY, JSON.stringify({
+        insts: cpInsts.map(iid => ({
+          id: iid,
+          label: document.querySelector(`#cp-inst-${iid} .inst-name-inp`)?.value || '',
+          rows: (cpInstRows[iid] || []).map(rid => {
+            const r = cpR1(iid, rid);
+            return { label: r?.querySelector('.cp-label').value||'', spend: r?.querySelector('.cp-spend').value||'', rev: r?.querySelector('.cp-rev').value||'' };
+          }),
+        })),
+      }));
+    } catch(e) {}
+  }
+
+  (function cpLoad() {
+    let state = null;
+    try { state = JSON.parse(localStorage.getItem(CP_KEY)); } catch(e) {}
+    if (state?.insts?.length) {
+      state.insts.forEach(inst => {
+        addCpInstance(inst.label, inst.id);
+        (inst.rows || []).forEach(d => cpAddRow(d, inst.id));
+        if (!cpInstRows[inst.id]?.length) cpAddRow({ label: 'Meta' }, inst.id);
+      });
+    } else {
+      addCpInstance('Campaign 1');
+      ['Meta','Google','Amazon'].forEach(l => cpAddRow({ label: l }, cpInsts[0]));
+    }
+  })();
+
+  // ══════════ BLENDED ROAS CALCULATOR (multi-instance) ══════════
+  const SRR_KEY = 'roas_srr_v1';
+  let srrInsts = [];
+  let srrInstRows = {};
+  let srrNextInstId = 1;
+  let srrNextRowId = 1;
+
+  function srrR(iid, rid) { return document.querySelector(`#srr-b-${iid} tr[data-rid="${rid}"]`); }
+
+  function srrCalc(iid) {
+    const rows = srrInstRows[iid] || [];
+    let totalSpendPct = 0, totalRevPct = 0, weightedRoas = 0;
+    rows.forEach(rid => {
+      const r = srrR(iid, rid); if (!r) return;
+      const sp = parseFloat(r.querySelector('.srr-spend-inp').value) || 0;
+      const rv = parseFloat(r.querySelector('.srr-rev-inp').value)   || 0;
+      const ro = parseFloat(r.querySelector('.srr-roas-inp').value)  || 0;
+      totalSpendPct += sp; totalRevPct += rv; weightedRoas += ro * sp;
+    });
+
+    const blended = totalSpendPct > 0 ? weightedRoas / totalSpendPct : 0;
+    const roasClr = r => r >= 2 ? '#34d399' : r >= 1 ? '#facc15' : r > 0 ? '#f87171' : '#555';
+    const pctClr  = v => Math.abs(v - 100) < 0.1 ? '#34d399' : v > 100 ? '#f87171' : '#fb923c';
+    const pctWarn = v => v === 0 ? '' : Math.abs(v - 100) < 0.1 ? '✓' : v > 100 ? '▲ over' : '▼ under';
+
+    const spEl = document.getElementById(`srr-tsp-${iid}`);
+    const swEl = document.getElementById(`srr-wsw-${iid}`);
+    const rvEl = document.getElementById(`srr-trp-${iid}`);
+    const rwEl = document.getElementById(`srr-wrw-${iid}`);
+    const brEl = document.getElementById(`srr-br-${iid}`);
+
+    if (spEl) { spEl.textContent = totalSpendPct ? totalSpendPct.toFixed(1)+'%' : '—'; spEl.style.color = pctClr(totalSpendPct); }
+    if (swEl) { swEl.textContent = pctWarn(totalSpendPct); swEl.style.color = pctClr(totalSpendPct); }
+    if (rvEl) { rvEl.textContent = totalRevPct ? totalRevPct.toFixed(1)+'%' : '—'; rvEl.style.color = pctClr(totalRevPct); }
+    if (rwEl) { rwEl.textContent = pctWarn(totalRevPct); rwEl.style.color = pctClr(totalRevPct); }
+    if (brEl) { brEl.textContent = blended ? blended.toFixed(2)+'×' : '—'; brEl.style.color = roasClr(blended); }
+
+    srrSave();
+  }
+
+  function addSrrInstance(label, instId) {
+    const id = instId || ('srri_' + (srrNextInstId++));
+    if (!srrInsts.includes(id)) srrInsts.push(id);
+    srrInstRows[id] = srrInstRows[id] || [];
+    const lbl = label || ('Instance ' + srrInsts.length);
+
+    const wrap = document.createElement('div');
+    wrap.className = 'srr-inst'; wrap.id = 'srr-inst-' + id;
+    wrap.innerHTML = `
+      <div class="inst-hdr">
+        <input class="inst-name-inp" value="${lbl.replace(/"/g,'&quot;')}" onchange="srrSave()" />
+        <div class="inst-hdr-btns">
+          <button class="btn-sm" onclick="srrAddRow({}, '${id}')">+ Row</button>
+          <button class="btn-sm danger" onclick="showSrrDelPopup(this,'${id}')">− Row ▾</button>
+          <button class="btn-sm import" onclick="srrImport('${id}')">⬆ Import</button>
+          <button class="btn-sm tmpl" onclick="downloadTemplate('srr')">⬇ Template</button>
+          <button class="btn-sm exp-csv" onclick="exportSrrCSV('${id}')">↓ CSV</button>
+          <button class="btn-sm exp-xls" onclick="exportSrrExcel('${id}')">↓ Excel</button>
+          <button class="btn-sm" style="border-color:#3b2e6e;color:#a78bfa;" onclick="srrDuplicate('${id}')">⧉ Duplicate</button>
+          <button class="btn-sm danger" onclick="srrRemoveInst('${id}')">✕ Remove</button>
+        </div>
+      </div>
+      <div class="srr-card" style="border-radius:0;border:none;border-top:1px solid #2e3247">
+        <div class="srr-table-wrap">
+          <table class="srr-table" style="width:100%">
+            <thead><tr><th style="width:20px;padding:0 4px"></th><th>Channel</th><th>Spend %</th><th>Revenue %</th><th>ROAS</th><th></th></tr></thead>
+            <tbody id="srr-b-${id}"></tbody>
+            <tfoot><tr class="srr-total-row">
+              <td>Total</td>
+              <td><span id="srr-tsp-${id}" class="srr-total-val">—</span>&nbsp;<span id="srr-wsw-${id}" style="font-size:0.7rem"></span></td>
+              <td><span id="srr-trp-${id}" class="srr-total-val">—</span>&nbsp;<span id="srr-wrw-${id}" style="font-size:0.7rem"></span></td>
+              <td colspan="2">Blended ROAS: <span id="srr-br-${id}" class="srr-total-val" style="color:#34d399">—</span></td>
+            </tr></tfoot>
+          </table>
+        </div>
+      </div>`;
+    document.getElementById('srr-sect').appendChild(wrap);
+  }
+
+  function srrAddRow(d, iid) {
+    d = d || {};
+    const rid = 'srrr_' + (srrNextRowId++);
+    srrInstRows[iid].push(rid);
+
+    const tr = document.createElement('tr');
+    tr.dataset.rid = rid;
+    tr.innerHTML = `
+      <td class="drag-cell"><span class="drag-handle" title="Drag to reorder">⠿</span></td>
+      <td><input class="rc-label-inp srr-label" type="text" value="${(d.label||'').replace(/"/g,'&quot;')}" placeholder="e.g. Meta" oninput="srrCalc('${iid}')" /></td>
+      <td><input class="rc-inp srr-spend-inp" type="number" value="${d.spendPct||''}" min="0" max="100" step="0.1" placeholder="0" oninput="srrCalc('${iid}')" /><span class="sfx">%</span></td>
+      <td><input class="rc-inp srr-rev-inp" type="number" value="${d.revPct||''}" min="0" max="100" step="0.1" placeholder="0" oninput="srrCalc('${iid}')" /><span class="sfx">%</span></td>
+      <td><input class="rc-inp srr-roas-inp" type="number" value="${d.roas||''}" min="0" step="0.01" placeholder="0.00" oninput="srrCalc('${iid}')" /><span class="sfx">×</span></td>
+      <td class="act-cell">
+        <button class="btn-row btn-row-dup" title="Copy row" onclick="srrDupRow('${rid}','${iid}')">Copy</button>
+        <button class="btn-row btn-row-del" title="Remove" onclick="srrDelRow('${rid}','${iid}')">✕</button>
+      </td>`;
+    document.getElementById(`srr-b-${iid}`).appendChild(tr);
+    srrCalc(iid);
+    attachSrrDrag(tr, rid, iid);
+  }
+
+  function srrDelRow(rid, iid) {
+    const rows = srrInstRows[iid];
+    if (!rows || rows.length <= 1) return;
+    if (rid === null) rid = rows[rows.length - 1];
+    srrInstRows[iid] = rows.filter(r => r !== rid);
+    srrR(iid, rid)?.remove();
+    srrCalc(iid);
+  }
+
+  function srrRemoveInst(iid) {
+    if (srrInsts.length <= 1) return;
+    srrInsts = srrInsts.filter(i => i !== iid);
+    delete srrInstRows[iid];
+    document.getElementById('srr-inst-' + iid)?.remove();
+    srrSave();
+  }
+
+  function srrDuplicate(iid) {
+    const rows = srrInstRows[iid] || [];
+    const srcName = document.querySelector(`#srr-inst-${iid} .inst-name-inp`)?.value || 'Instance';
+    const newId = 'srri_' + (srrNextInstId++);
+    const dataArr = rows.map(rid => {
+      const r = srrR(iid, rid);
+      return { label: r?.querySelector('.srr-label').value||'', spendPct: r?.querySelector('.srr-spend-inp').value||'', revPct: r?.querySelector('.srr-rev-inp').value||'', roas: r?.querySelector('.srr-roas-inp').value||'' };
+    });
+    addSrrInstance(srcName + ' (copy)', newId);
+    dataArr.forEach(d => srrAddRow(d, newId));
+    srrCalc(newId);
+  }
+
+  // ── SRR row-level copy ──
+  function srrDupRow(rid, iid) {
+    const r = srrR(iid, rid);
+    if (!r) return;
+    const d = {
+      label:    r.querySelector('.srr-label')?.value     || '',
+      spendPct: r.querySelector('.srr-spend-inp')?.value || '',
+      revPct:   r.querySelector('.srr-rev-inp')?.value   || '',
+      roas:     r.querySelector('.srr-roas-inp')?.value  || '',
+    };
+    srrAddRow(d, iid);
+    // srrAddRow appended to end — move it right after the source row
+    const rows   = srrInstRows[iid];
+    const newRid = rows[rows.length - 1];
+    const srcIdx = rows.indexOf(rid);
+    rows.splice(rows.length - 1, 1);
+    rows.splice(srcIdx + 1, 0, newRid);
+    srrR(iid, rid)?.after(srrR(iid, newRid));
+    srrCalc(iid);
+  }
+
+  // ── SRR "− Row ▾" popup ──
+  let _activeSrrDelIid = null;
+
+  function showSrrDelPopup(btn, iid) {
+    _activeSrrDelIid = iid;
+    _delPopupCtx = { type: 'srr', id: iid };
+    const rows = srrInstRows[iid] || [];
+    _buildDelPopup(rows.map(rid => {
+      const r = srrR(iid, rid);
+      return { label: r?.querySelector('.srr-label')?.value.trim() || '' };
+    }));
+    _showDelPopup(btn);
+  }
+
+  function srrDeleteRowByPopup(idx) { /* kept for compat */ }
+
+  function srrImport(iid) {
+    openFilePicker('.csv', text => {
+      const rows = parseCSV(text);
+      const hdrs = rows[0]?.map(h => h.toLowerCase().replace(/[^a-z]/g,'')) || [];
+      const idx  = k => hdrs.findIndex(h => h.includes(k));
+      const iLbl = idx('label'), iSp = idx('spend'), iRv = idx('rev'), iRo = idx('roas');
+      const rids = [...(srrInstRows[iid] || [])];
+      rids.forEach(rid => srrR(iid, rid)?.remove());
+      srrInstRows[iid] = [];
+      rows.slice(1).forEach(cols => srrAddRow({
+        label: iLbl>=0?cols[iLbl]:'', spendPct: iSp>=0?cols[iSp]:'', revPct: iRv>=0?cols[iRv]:'', roas: iRo>=0?cols[iRo]:''
+      }, iid));
+      if (!srrInstRows[iid].length) srrAddRow({}, iid);
+    });
+  }
+
+  function srrSave() {
+    try {
+      localStorage.setItem(SRR_KEY, JSON.stringify({
+        insts: srrInsts.map(iid => ({
+          id: iid,
+          label: document.querySelector(`#srr-inst-${iid} .inst-name-inp`)?.value || '',
+          rows: (srrInstRows[iid] || []).map(rid => {
+            const r = srrR(iid, rid);
+            return { label: r?.querySelector('.srr-label').value||'', spendPct: r?.querySelector('.srr-spend-inp').value||'', revPct: r?.querySelector('.srr-rev-inp').value||'', roas: r?.querySelector('.srr-roas-inp').value||'' };
+          }),
+        })),
+      }));
+    } catch(e) {}
+  }
+
+  (function srrLoad() {
+    let state = null;
+    try { state = JSON.parse(localStorage.getItem(SRR_KEY)); } catch(e) {}
+    if (state?.insts?.length) {
+      state.insts.forEach(inst => {
+        addSrrInstance(inst.label, inst.id);
+        (inst.rows || []).forEach(d => srrAddRow(d, inst.id));
+        if (!srrInstRows[inst.id]?.length) srrAddRow({ label: 'Meta' }, inst.id);
+      });
+    } else {
+      addSrrInstance('Campaign 1');
+      srrAddRow({ label: 'Meta',   spendPct: '40', revPct: '50', roas: '2.50' }, srrInsts[0]);
+      srrAddRow({ label: 'Google', spendPct: '35', revPct: '35', roas: '2.00' }, srrInsts[0]);
+      srrAddRow({ label: 'Amazon', spendPct: '25', revPct: '15', roas: '1.20' }, srrInsts[0]);
+    }
+  })();
+
+  // Restore persisted state (or seed defaults on first visit)
+  loadState();
+
+  // ── Nav highlight ──
+  function setActiveNav(el) {
+    document.querySelectorAll('.nav-link').forEach(a => a.classList.remove('active'));
+    el.classList.add('active');
+  }
+
+  // ── Theme switcher ──
+  function setTheme(theme, dotEl) {
+    document.documentElement.dataset.theme = theme === 'default' ? '' : theme;
+    if (!theme || theme === 'default') delete document.documentElement.dataset.theme;
+    document.querySelectorAll('.theme-dot').forEach(d => d.classList.remove('active'));
+    dotEl.classList.add('active');
+    try { localStorage.setItem('roas_theme', theme); } catch(e) {}
+  }
+  // Restore saved theme on load — default is Midnight ('default')
+  (function() {
+    const saved = (() => { try { return localStorage.getItem('roas_theme'); } catch(e) {} })();
+    const theme = saved || 'default';
+    if (theme !== 'default') {
+      document.documentElement.dataset.theme = theme;
+      const dot = document.querySelector(`.theme-dot[data-theme="${theme}"]`);
+      if (dot) {
+        document.querySelectorAll('.theme-dot').forEach(d => d.classList.remove('active'));
+        dot.classList.add('active');
+      }
+    }
+    if (!saved) { try { localStorage.setItem('roas_theme', 'default'); } catch(e) {} }
+  })();
+  // Scroll-spy: highlight nav link based on visible section
+  const _navSections = ['roas-sim','raw-metrics','channel-perf','blended-roas'];
+  const _navLinks = document.querySelectorAll('.nav-link');
+  const _observer = new IntersectionObserver(entries => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        const id = e.target.id;
+        _navLinks.forEach(l => {
+          l.classList.toggle('active', l.getAttribute('href') === '#' + id);
+        });
+      }
+    });
+  }, { rootMargin: '-20% 0px -70% 0px' });
+  _navSections.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) _observer.observe(el);
+  });
+</script>
+</body>
+</html>
